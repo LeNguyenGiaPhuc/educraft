@@ -241,6 +241,7 @@ test('RPC failures for another class and unavailable assignments map to safe err
     ['ASSIGNMENT_DRAFT', 409, 'ASSIGNMENT_DRAFT'],
     ['ASSIGNMENT_CLOSED', 409, 'ASSIGNMENT_CLOSED'],
     ['ASSIGNMENT_EXPIRED', 409, 'ASSIGNMENT_EXPIRED'],
+    ['CLASS_ARCHIVED', 409, 'CLASS_ARCHIVED'],
     ['ASSIGNMENT_NOT_FOUND', 404, 'ASSIGNMENT_NOT_FOUND'],
   ]
 

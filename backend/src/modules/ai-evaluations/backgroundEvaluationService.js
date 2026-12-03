@@ -106,7 +106,7 @@ export function createBackgroundEvaluationService({
     return true
   }
 
-  async function evaluate(submissionId, revision) {
+  async function evaluate(submissionId, revision, job) {
     const submission = requireData(await adminClient.from('submissions')
       .select('id,assignment_id').eq('id', submissionId).maybeSingle())
     if (!submission) return false
@@ -202,6 +202,7 @@ export function createBackgroundEvaluationService({
     try { await usageRecorder.record({ submissionId, evaluationId: saved?.id, interactions }) }
     catch (error) { logger.error({ event: 'ai_usage_log_failed', submissionId, code: error?.code }) }
     const published = requireData(await adminClient.rpc('publish_ai_result', {
+      target_job_id: job.id, worker_id: job.lease_owner,
       target_submission_id: submissionId, target_revision: revision,
       result: {
         coverage_score: evaluated.coverage_score,

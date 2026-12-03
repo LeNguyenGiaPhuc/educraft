@@ -72,7 +72,7 @@ test('valid evaluation publishes a percentage with a checker warning and one unr
     },
     logger: { error() {} },
   })
-  assert.equal(await service.evaluate('s', 3), true)
+  assert.equal(await service.evaluate('s', 3, { id: 'job', lease_owner: 'worker' }), true)
   assert.equal(published.coverage_score, 70)
   assert.match(published.note, /1\/2 trang chưa đọc được/)
   assert.match(published.note, /kiểm tra chéo/)
@@ -112,7 +112,7 @@ test('many pages are compared in bounded text chunks instead of one oversized re
       async check() { return { status: 'PASSED', summary: 'Đã kiểm tra.', findings: [] } },
     },
   })
-  assert.equal(await service.evaluate('s', 2), true)
+  assert.equal(await service.evaluate('s', 2, { id: 'job', lease_owner: 'worker' }), true)
   assert.ok(comparisons > 1)
   assert.equal(published.coverage_score, 80)
 })
@@ -150,9 +150,9 @@ test('a new reference revision reuses the same student image transcription', asy
       async check() { return { status: 'PASSED', summary: 'Đã kiểm tra.', findings: [] } },
     },
   })
-  await service.evaluate('s', revision)
+  await service.evaluate('s', revision, { id: 'job', lease_owner: 'worker' })
   revision = 2
-  await service.evaluate('s', revision)
+  await service.evaluate('s', revision, { id: 'job', lease_owner: 'worker' })
   assert.equal(transcriptions, 1)
   assert.equal(publications, 2)
 })

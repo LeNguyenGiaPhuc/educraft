@@ -89,6 +89,7 @@ export function ReferenceEditor({ editor, onCancel, onFileChange, onSubmit }) {
 }
 
 export function ReferenceCard({ assignment, references = [], onChanged }) {
+  const readOnly = assignment.classStatus === 'ARCHIVED'
   const [editor, dispatchEditor] = useReducer(
     referenceEditorReducer,
     undefined,
@@ -170,6 +171,7 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
       <p className="assignment-detail-card-description">
         Ảnh bài mẫu được AI phân tích tự động để đối chiếu với bài nộp.
       </p>
+      {readOnly && <p role="status">Lớp đã kết thúc. Bài mẫu chỉ xem được.</p>}
 
       {references.length > 0 && <p role="status" aria-live="polite">
         {assignment.referenceAiJob?.status === 'DONE' ? 'AI đã chuẩn bị xong bài mẫu.'
@@ -197,7 +199,7 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
                     <a href={reference.url} target="_blank" rel="noreferrer">Xem bài mẫu</a>
                   )}
                 </div>
-                <div className="reference-actions teacher-reference-actions">
+                {!readOnly && <div className="reference-actions teacher-reference-actions">
                   <button
                     aria-label="Thay bài mẫu"
                     aria-describedby={`reference-name-${reference.id}`}
@@ -232,9 +234,9 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
                       <path d="M10 11v5M14 11v5" />
                     </svg>
                   </button>
-                </div>
+                </div>}
               </div>
-              {editor.mode === 'replace' && editor.referenceId === reference.id && (
+              {!readOnly && editor.mode === 'replace' && editor.referenceId === reference.id && (
                 <ReferenceEditor
                   editor={editor}
                   onCancel={() => dispatchEditor({ type: 'CLOSE' })}
@@ -251,14 +253,14 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
         </div>
       )}
 
-      {editor.mode === 'add' ? (
+      {!readOnly && editor.mode === 'add' ? (
         <ReferenceEditor
           editor={editor}
           onCancel={() => dispatchEditor({ type: 'CLOSE' })}
           onFileChange={handleFileChange}
           onSubmit={handleSave}
         />
-      ) : (
+      ) : !readOnly ? (
         <button
           className="button button-outline reference-add-button teacher-reference-add-button"
           onClick={() => dispatchEditor({ type: 'OPEN_ADD' })}
@@ -266,7 +268,7 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
         >
           + Thêm bài mẫu
         </button>
-      )}
+      ) : null}
     </section>
   )
 }

@@ -51,7 +51,7 @@ function ClassDetailView({ state, activeTab, onTabChange, countStore }) {
           <div className="tk-class-backplate" ref={backplate} aria-hidden="true" />
           <div className="tk-class-paper">
             <section id="assignments-panel" role="tabpanel" aria-labelledby="assignments-tab" hidden={activeTab !== 'assignments'}>
-              <AssignmentArchive classId={classroom.id} rows={state.assignments} countStore={countStore} countsEnabled={activeTab === 'assignments'} />
+              <AssignmentArchive classId={classroom.id} rows={state.assignments} countStore={countStore} countsEnabled={activeTab === 'assignments'} readOnly={classroom.status === 'ARCHIVED'} />
             </section>
             <section id="students-panel" role="tabpanel" aria-labelledby="students-tab" hidden={activeTab !== 'students'}>
               <StudentRoster rows={classroom.students ?? []} studentCount={classroom.studentCount} />

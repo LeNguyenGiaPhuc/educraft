@@ -46,6 +46,13 @@ export function createSubmissionController({ submissionService }) {
       return sendData(response, result)
     },
 
+    async createManualResult(request, response) {
+      const result = await submissionService.createManualResult(
+        request.auth, request.validated.params.submissionId, request.validated.body,
+      )
+      return sendData(response, result, 201)
+    },
+
     async create(request, response) {
       const submission = await submissionService.createSubmission(
         request.auth,

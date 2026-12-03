@@ -21,6 +21,7 @@ function mapClassroom(classroom) {
     subject: relatedClass.subject,
     semester: relatedClass.semester,
     schoolYear: relatedClass.school_year,
+    status: relatedClass.status,
   }
 }
 
@@ -35,8 +36,9 @@ export function mapStudentAssignment(assignment = {}) {
     dueAt: assignment.due_at,
     coverageThreshold: assignment.coverage_threshold,
     status: assignment.status,
-    statusLabel: assignment.status === 'OPEN' ? 'Đang mở' : 'Đã đóng',
-    statusTone: assignment.status === 'OPEN' ? 'active' : 'closed',
+    statusLabel: classroom?.status === 'ARCHIVED' ? 'Lớp đã kết thúc' : assignment.status === 'OPEN' ? 'Đang mở' : 'Đã đóng',
+    statusTone: classroom?.status === 'ARCHIVED' ? 'closed' : assignment.status === 'OPEN' ? 'active' : 'closed',
+    classStatus: classroom?.status ?? 'ACTIVE',
     classroom,
     className: classroom?.name ?? '',
   }

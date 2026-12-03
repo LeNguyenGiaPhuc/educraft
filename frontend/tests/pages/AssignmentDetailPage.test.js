@@ -48,10 +48,10 @@ function reference(id, fileName) {
   }
 }
 
-async function renderReferenceCard(references) {
+async function renderReferenceCard(references, assignment = { id: 'assignment-1' }) {
   const { ReferenceCard } = await vite.ssrLoadModule('/src/pages/AssignmentDetailPage.jsx')
   return renderToStaticMarkup(React.createElement(ReferenceCard, {
-    assignment: { id: 'assignment-1' },
+    assignment,
     onChanged() {},
     references,
   }))
@@ -102,6 +102,35 @@ test('reference panel renders every filename and signed private view URL', async
   assert.equal((markup.match(/aria-label="Thay bài mẫu"/g) ?? []).length, 3)
   assert.equal((markup.match(/aria-label="Xóa bài mẫu"/g) ?? []).length, 3)
   assert.doesNotMatch(markup, /type="file"/)
+})
+
+test('archived class reference panel keeps history readable and hides all changes', async () => {
+  const markup = await renderReferenceCard([reference('reference-a', 'a.png')], {
+    id: 'assignment-1', classStatus: 'ARCHIVED',
+  })
+  assert.match(markup, /Lớp đã kết thúc\. Bài mẫu chỉ xem được\./)
+  assert.match(markup, /Xem bài mẫu/)
+  assert.doesNotMatch(markup, /aria-label="Thay bài mẫu"|aria-label="Xóa bài mẫu"|\+ Thêm bài mẫu/)
+})
+
+test('published result panel offers a manual fallback only after AI failure', async () => {
+  const { default: PublishedResultPanel } = await vite.ssrLoadModule('/src/components/assignment-detail/PublishedResultPanel.jsx')
+  const failedMarkup = renderToStaticMarkup(React.createElement(PublishedResultPanel, {
+    submission: { id: 'submission-1', studentName: 'Nguyen An Binh', publishedResult: null, aiJob: { status: 'FAILED' } },
+    classStatus: 'ACTIVE',
+  }))
+  const processingMarkup = renderToStaticMarkup(React.createElement(PublishedResultPanel, {
+    submission: { id: 'submission-1', studentName: 'Nguyen An Binh', publishedResult: null, aiJob: { status: 'RUNNING' } },
+    classStatus: 'ACTIVE',
+  }))
+  const archivedMarkup = renderToStaticMarkup(React.createElement(PublishedResultPanel, {
+    submission: { id: 'submission-1', studentName: 'Nguyen An Binh', publishedResult: null, aiJob: { status: 'FAILED' } },
+    classStatus: 'ARCHIVED',
+  }))
+
+  assert.match(failedMarkup, /Nhập nhận xét thủ công/)
+  assert.doesNotMatch(processingMarkup, /Nhập nhận xét thủ công/)
+  assert.doesNotMatch(archivedMarkup, /Nhập nhận xét thủ công/)
 })
 
 test('replace editor identifies only the selected reference and exposes cancel and save', async () => {

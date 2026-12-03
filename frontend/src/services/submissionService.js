@@ -49,6 +49,9 @@ export function createSubmissionService({ api = apiClient } = {}) {
     correctResult(submissionId, input) {
       return api.patch(`/api/submissions/${pathSegment(submissionId)}/result`, input)
     },
+    createManualResult(submissionId, input) {
+      return api.post(`/api/submissions/${pathSegment(submissionId)}/result`, input)
+    },
   }
 }
 

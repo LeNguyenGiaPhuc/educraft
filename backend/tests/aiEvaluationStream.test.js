@@ -164,7 +164,7 @@ function pipeline({ failSave = false, failStatus = false, failChecker = false } 
     return query
   } }
   const service = createAiEvaluationService({ adminClient,
-    assignmentService: { async getAssignment() { return { coverage_threshold: 80 } } },
+    assignmentService: { async assertAssignmentWritable() {}, async getAssignment() { return { coverage_threshold: 80 } } },
     submissionService: { async getSubmission() { events.push('authorized'); return { id, status, assignment_id: 'assignment' } } },
     inputService: { async loadEvaluationInput() { return {} } },
     provider: {

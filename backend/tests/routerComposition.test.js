@@ -66,6 +66,8 @@ function buildComposedApp(role) {
       listForTeacher: send('submission-list-teacher'),
       create: send('submission-create', 201),
       get: send('submission-get'),
+      correctResult: send('submission-result-corrected'),
+      createManualResult: send('submission-result-manual', 201),
       finalize: send('submission-finalize'),
     },
   })

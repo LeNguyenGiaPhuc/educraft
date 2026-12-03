@@ -59,6 +59,7 @@ function createService(overrides = {}) {
     async listAssignmentSubmissions() { return [createdSubmission] },
     async getSubmission() { return createdSubmission },
     async finalizeSubmission() { return finalizedResult },
+    async createManualResult() { return { source: 'TEACHER', version: 1 } },
     async createSubmission() { return createdSubmission },
     ...overrides,
   }
@@ -232,6 +233,42 @@ test('assigned Teacher finalizes one submission through the review endpoint', as
 
   assert.equal(response.status, 200)
   assert.deepEqual(response.body.data, finalizedResult)
+})
+
+test('Teacher can publish a manual result after AI has failed', async () => {
+  const result = { source: 'TEACHER', version: 1 }
+  const response = await request(buildSubmissionApp({
+    authenticate: authenticatedAs('TEACHER'),
+    service: createService({ async createManualResult() { return result } }),
+  }))
+    .post(`/api/submissions/${createdSubmission.id}/result`)
+    .set('Origin', frontendOrigin)
+    .send({ coverage_score: 65, final_status: 'NEEDS_COMPLETION', feedback: 'Cần bổ sung.' })
+
+  assert.equal(response.status, 201)
+  assert.deepEqual(response.body.data, result)
+})
+
+test('manual result route validates fields and only allows Teachers', async (context) => {
+  const payload = { coverage_score: 65, final_status: 'NEEDS_COMPLETION', feedback: 'Cần bổ sung.' }
+  const student = await request(buildSubmissionApp())
+    .post(`/api/submissions/${createdSubmission.id}/result`).send(payload)
+  assert.equal(student.status, 403)
+
+  for (const invalid of [
+    { ...payload, coverage_score: -1 },
+    { ...payload, coverage_score: 101 },
+    { ...payload, feedback: '   ' },
+    { ...payload, reason: 'client controls source' },
+  ]) {
+    await context.test(JSON.stringify(invalid), async () => {
+      const response = await request(buildSubmissionApp({ authenticate: authenticatedAs('TEACHER') }))
+        .post(`/api/submissions/${createdSubmission.id}/result`)
+        .set('Origin', frontendOrigin).send(invalid)
+      assert.equal(response.status, 400, JSON.stringify(response.body))
+      assert.equal(response.body.error.code, 'VALIDATION_ERROR')
+    })
+  }
 })
 
 test('review endpoint rejects unauthenticated and Student users', async () => {

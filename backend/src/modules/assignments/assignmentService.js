@@ -81,8 +81,14 @@ export function createAssignmentService({ now = Date.now, adminClient } = {}) {
       throw new AppError(404, 'ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài kiểm tra.')
     }
 
-    await getManagedClass(supabase, teacherId, result.data.class_id)
-    return result.data
+    const classroom = await getManagedClass(supabase, teacherId, result.data.class_id)
+    return { ...result.data, class_status: classroom.status }
+  }
+
+  function assertClassWritable(classroom) {
+    if (classroom.status === 'ARCHIVED') {
+      throw new AppError(409, 'CLASS_ARCHIVED', 'Không thể thay đổi dữ liệu của lớp đã lưu trữ.')
+    }
   }
 
   async function ensureAssignmentHasNoData(supabase, assignmentId) {
@@ -146,6 +152,13 @@ export function createAssignmentService({ now = Date.now, adminClient } = {}) {
       return { ...assignment, reference_ai_job: job.error ? null : job.data }
     },
 
+    async assertAssignmentWritable(auth, assignmentId) {
+      const { supabase, teacherId } = requireTeacherContext(auth)
+      const assignment = await getManagedAssignment(supabase, teacherId, assignmentId)
+      assertClassWritable({ status: assignment.class_status })
+      return assignment
+    },
+
     async createAssignment(auth, classId, input) {
       const { supabase, teacherId } = requireTeacherContext(auth)
       const classroom = await getManagedClass(supabase, teacherId, classId)
@@ -180,6 +193,7 @@ export function createAssignmentService({ now = Date.now, adminClient } = {}) {
     async updateAssignment(auth, assignmentId, input) {
       const { supabase, teacherId } = requireTeacherContext(auth)
       const current = await getManagedAssignment(supabase, teacherId, assignmentId)
+      assertClassWritable({ status: current.class_status })
       assertOpenBeforeDeadline({ ...current, ...input })
 
       const result = await supabase
@@ -195,7 +209,8 @@ export function createAssignmentService({ now = Date.now, adminClient } = {}) {
 
     async deleteAssignment(auth, assignmentId) {
       const { supabase, teacherId } = requireTeacherContext(auth)
-      await getManagedAssignment(supabase, teacherId, assignmentId)
+      const assignment = await getManagedAssignment(supabase, teacherId, assignmentId)
+      assertClassWritable({ status: assignment.class_status })
       await ensureAssignmentHasNoData(supabase, assignmentId)
 
       const result = await supabase

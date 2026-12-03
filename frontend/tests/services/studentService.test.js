@@ -53,6 +53,7 @@ test('maps a single student assignment with its classroom', () => {
       subject: 'Ngữ văn',
       semester: 'Học kỳ 1',
       school_year: '2026-2027',
+      status: 'ACTIVE',
     },
   })
 
@@ -63,6 +64,7 @@ test('maps a single student assignment with its classroom', () => {
     subject: 'Ngữ văn',
     semester: 'Học kỳ 1',
     schoolYear: '2026-2027',
+    status: 'ACTIVE',
   })
   assert.equal(result.statusTone, 'closed')
 })

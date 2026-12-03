@@ -142,7 +142,7 @@ export function createReferenceService({
 
     async uploadReference(auth, assignmentId, file) {
       const { supabase, teacherId } = requireTeacherContext(auth)
-      await assignmentService.getAssignment(auth, assignmentId)
+      await assignmentService.assertAssignmentWritable(auth, assignmentId)
 
       const uploaded = await storageService.uploadReferenceFile({
         client: supabase,
@@ -166,7 +166,7 @@ export function createReferenceService({
     async replaceReference(auth, assignmentId, referenceId, file) {
       const { supabase, teacherId } = requireTeacherContext(auth)
       const previous = await getReferenceForAssignment(supabase, assignmentId, referenceId)
-      await assignmentService.getAssignment(auth, assignmentId)
+      await assignmentService.assertAssignmentWritable(auth, assignmentId)
 
       const uploaded = await storageService.uploadReferenceFile({
         client: supabase,
@@ -199,7 +199,7 @@ export function createReferenceService({
     async deleteReference(auth, assignmentId, referenceId) {
       const { supabase } = requireTeacherContext(auth)
       const reference = await getReferenceForAssignment(supabase, assignmentId, referenceId)
-      await assignmentService.getAssignment(auth, assignmentId)
+      await assignmentService.assertAssignmentWritable(auth, assignmentId)
 
       const result = await supabase
         .from('reference_files')

@@ -176,7 +176,7 @@ export function createDependencies(config) {
     adminClient: gateway.adminClient,
     handlers: {
       PREPARE_REFERENCE: job => backgroundEvaluationService.prepare(job.target_id, job.reference_revision),
-      EVALUATE_SUBMISSION: job => backgroundEvaluationService.evaluate(job.target_id, job.reference_revision),
+      EVALUATE_SUBMISSION: job => backgroundEvaluationService.evaluate(job.target_id, job.reference_revision, job),
       CHECK_DUPLICATE: job => duplicateReviewService.check(job.target_id),
     },
   })

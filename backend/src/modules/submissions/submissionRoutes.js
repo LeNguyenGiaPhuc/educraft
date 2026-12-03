@@ -4,6 +4,7 @@ import { requireRole } from '../../middleware/authorize.js'
 import { validate } from '../../middleware/validate.js'
 import {
   correctResultSchema,
+  createManualResultSchema,
   finalizeSubmissionSchema,
   submissionDetailParamsSchema,
   submissionParamsSchema,
@@ -47,6 +48,13 @@ export function createSubmissionRouter({ controller, authenticate, imageUpload }
     requireRole('TEACHER'),
     validate(correctResultSchema),
     (request, response) => controller.correctResult(request, response),
+  )
+  router.post(
+    '/submissions/:submissionId/result',
+    authenticate,
+    requireRole('TEACHER'),
+    validate(createManualResultSchema),
+    controller.createManualResult,
   )
   router.patch(
     '/submissions/:submissionId/review',
