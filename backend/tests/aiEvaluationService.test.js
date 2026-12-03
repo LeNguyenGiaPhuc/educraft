@@ -244,6 +244,7 @@ function buildService({
     },
   }
   const defaultAssignmentService = {
+    async assertAssignmentWritable() {},
     async getAssignment() {
       return { coverage_threshold: 80 }
     },

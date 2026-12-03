@@ -302,6 +302,7 @@ export function createAiEvaluationService({
     async runEvaluation(auth, submissionId, { onProgress, onAuthorized } = {}) {
       const { supabase } = requireTeacherContext(auth)
       const submission = await authorizeTeacher(auth, submissionId)
+      await assignmentService.assertAssignmentWritable(auth, submission.assignment_id)
       // Let transports acquire their run lock only after ownership is verified.
       await onAuthorized?.()
       const reportProgress = (stage) => emitProgress(onProgress, submissionId, stage)

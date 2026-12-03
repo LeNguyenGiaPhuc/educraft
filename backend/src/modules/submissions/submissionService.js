@@ -59,6 +59,7 @@ const rpcErrors = Object.freeze({
   ASSIGNMENT_DRAFT: [409, 'ASSIGNMENT_DRAFT', 'Bài kiểm tra chưa được mở.'],
   ASSIGNMENT_CLOSED: [409, 'ASSIGNMENT_CLOSED', 'Bài kiểm tra đã đóng.'],
   ASSIGNMENT_EXPIRED: [409, 'ASSIGNMENT_EXPIRED', 'Đã hết hạn nộp bài.'],
+  CLASS_ARCHIVED: [409, 'CLASS_ARCHIVED', 'Lớp đã kết thúc, không nhận bài nộp mới.'],
 })
 
 const finalizationRpcErrors = Object.freeze({
@@ -66,11 +67,20 @@ const finalizationRpcErrors = Object.freeze({
   REVIEW_ROLE_FORBIDDEN: [403, 'FORBIDDEN', 'Bạn không có quyền chốt kết quả.'],
   SUBMISSION_NOT_FOUND: [404, 'SUBMISSION_NOT_FOUND', 'Không tìm thấy lượt nộp bài.'],
   CLASS_FORBIDDEN: [403, 'CLASS_FORBIDDEN', 'Bạn không được phân công cho lớp học này.'],
+  CLASS_ARCHIVED: [409, 'CLASS_ARCHIVED', 'Không thể chốt kết quả trong lớp đã lưu trữ.'],
   INVALID_FINAL_STATUS: [400, 'INVALID_FINAL_STATUS', 'Trạng thái kết quả không hợp lệ.'],
   INVALID_FINAL_SCORE: [400, 'INVALID_FINAL_SCORE', 'Điểm cuối phải từ 0 đến 100.'],
   FEEDBACK_REQUIRED: [400, 'FEEDBACK_REQUIRED', 'Nhận xét cuối không được để trống.'],
   SUBMISSION_ALREADY_FINALIZED: [409, 'SUBMISSION_ALREADY_FINALIZED', 'Lượt nộp bài đã được chốt kết quả.'],
   REVIEW_ALREADY_FINALIZED: [409, 'SUBMISSION_ALREADY_FINALIZED', 'Lượt nộp bài đã được chốt kết quả.'],
+})
+
+const manualResultRpcErrors = Object.freeze({
+  FORBIDDEN: [403, 'FORBIDDEN', 'Bạn không được phân công cho bài nộp này.'],
+  CLASS_ARCHIVED: [409, 'CLASS_ARCHIVED', 'Không thể sửa kết quả trong lớp đã lưu trữ.'],
+  AI_NOT_FAILED: [409, 'AI_NOT_FAILED', 'Chỉ có thể nhập kết quả khi AI đã thất bại.'],
+  RESULT_ALREADY_EXISTS: [409, 'RESULT_ALREADY_EXISTS', 'Bài nộp đã có kết quả. Tải lại trước khi tiếp tục.'],
+  INVALID_MANUAL_RESULT: [400, 'INVALID_MANUAL_RESULT', 'Thông tin kết quả chưa hợp lệ.'],
 })
 
 function requireStudentContext(auth) {
@@ -84,23 +94,6 @@ function requireStudentContext(auth) {
   }
 
   return {
-    async correctResult(auth, submissionId, input) {
-      const { supabase } = requireTeacherContext(auth)
-      await this.getSubmission(auth, submissionId)
-      const result = await supabase.rpc('correct_submission_result', {
-        target_submission_id: submissionId,
-        expected_version: input.expected_version,
-        target_final_status: input.final_status,
-        target_coverage_score: input.coverage_score,
-        target_feedback: input.feedback,
-        correction_reason: input.reason,
-      })
-      if (result.error?.message === 'RESULT_VERSION_CONFLICT') {
-        throw new AppError(409, 'RESULT_VERSION_CONFLICT', 'Kết quả đã thay đổi. Tải lại trước khi sửa.')
-      }
-      if (result.error) throw result.error
-      return result.data
-    },
     studentId: auth.profile.id,
     supabase: auth.supabase,
   }
@@ -218,6 +211,9 @@ function mapRpcError(error) {
 }
 
 function mapFinalizationRpcError(error) {
+  if (error?.message === 'CLASS_ARCHIVED') {
+    return new AppError(409, 'CLASS_ARCHIVED', 'Không thể chốt kết quả trong lớp đã lưu trữ.')
+  }
   const mapped = finalizationRpcErrors[error?.message]
   if (mapped) return new AppError(...mapped)
 
@@ -484,6 +480,42 @@ export function createSubmissionService({
   }
 
   return {
+    async correctResult(auth, submissionId, input) {
+      const { supabase } = requireTeacherContext(auth)
+      await this.getSubmission(auth, submissionId)
+      const result = await supabase.rpc('correct_submission_result', {
+        target_submission_id: submissionId,
+        expected_version: input.expected_version,
+        target_final_status: input.final_status,
+        target_coverage_score: input.coverage_score,
+        target_feedback: input.feedback,
+        correction_reason: input.reason,
+      })
+      if (result.error?.message === 'RESULT_VERSION_CONFLICT') {
+        throw new AppError(409, 'RESULT_VERSION_CONFLICT', 'Kết quả đã thay đổi. Tải lại trước khi sửa.')
+      }
+      if (result.error?.message === 'CLASS_ARCHIVED') {
+        throw new AppError(409, 'CLASS_ARCHIVED', 'Không thể sửa kết quả trong lớp đã lưu trữ.')
+      }
+      if (result.error) throw result.error
+      return result.data
+    },
+
+    async createManualResult(auth, submissionId, input) {
+      const { supabase } = requireTeacherContext(auth)
+      await this.getSubmission(auth, submissionId)
+      const result = await supabase.rpc('create_manual_submission_result', {
+        target_submission_id: submissionId,
+        target_final_status: input.final_status,
+        target_coverage_score: input.coverage_score,
+        target_feedback: input.feedback,
+      })
+      const mapped = manualResultRpcErrors[result.error?.message]
+      if (mapped) throw new AppError(...mapped)
+      if (result.error) throw result.error
+      return result.data
+    },
+
     async finalizeSubmission(auth, submissionId, input) {
       const { supabase } = requireTeacherContext(auth)
       const teacherId = auth.profile.id

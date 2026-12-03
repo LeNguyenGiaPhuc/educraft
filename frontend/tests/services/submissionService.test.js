@@ -38,6 +38,9 @@ test('supports student submission and history endpoints', async () => {
     final_score: 92,
     feedback: 'Đạt yêu cầu.',
   })
+  await submissions.createManualResult('submission-1', {
+    final_status: 'NEEDS_COMPLETION', coverage_score: 65, feedback: 'Cần bổ sung.',
+  })
 
   assert.equal(calls[0].method, 'upload')
   assert.equal(calls[0].path, '/api/assignments/assignment-1/submissions')
@@ -65,6 +68,11 @@ test('supports student submission and history endpoints', async () => {
       final_score: 92,
       feedback: 'Đạt yêu cầu.',
     },
+  })
+  assert.deepEqual(calls[5], {
+    method: 'post',
+    path: '/api/submissions/submission-1/result',
+    body: { final_status: 'NEEDS_COMPLETION', coverage_score: 65, feedback: 'Cần bổ sung.' },
   })
 })
 

@@ -120,6 +120,10 @@ function createAssignmentService(events = [], error = null) {
       if (error) throw error
       return { id: requestedAssignmentId }
     },
+    async assertAssignmentWritable() {
+      events.push('authorize-assignment')
+      if (error) throw error
+    },
   }
 }
 
@@ -431,6 +435,19 @@ test('unassigned teacher is rejected before listing or uploading references', as
     (error) => error.code === 'CLASS_FORBIDDEN',
   )
   assert.equal(supabase.calls.length, 0)
+  assert.equal(storageService.uploadCalls.length, 0)
+})
+
+test('teacher cannot upload or replace a reference after class archive', async () => {
+  const archived = new AppError(409, 'CLASS_ARCHIVED', 'Lớp đã lưu trữ')
+  const assignmentService = createAssignmentService([], archived)
+  const storageService = createStorageService()
+  const service = createReferenceService({ assignmentService, storageService })
+
+  await assert.rejects(
+    service.uploadReference(teacherAuth(createQueuedSupabase([])), assignmentId, { name: 'new' }),
+    error => error.status === 409 && error.code === 'CLASS_ARCHIVED',
+  )
   assert.equal(storageService.uploadCalls.length, 0)
 })
 

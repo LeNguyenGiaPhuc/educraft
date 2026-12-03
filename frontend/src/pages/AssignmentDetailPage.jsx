@@ -49,6 +49,7 @@ function mapAssignment(assignment = {}, classroom) {
     threshold: `${Number(assignment.coverage_threshold ?? 0)}%`,
     coverageThreshold: Number(assignment.coverage_threshold ?? 0),
     status: assignment.status ?? 'DRAFT',
+    classStatus: assignment.class_status ?? classroom?.status ?? 'ACTIVE',
     statusLabel: status.label,
     statusTone: status.tone,
     referenceAiJob: assignment.reference_ai_job ?? null,
@@ -80,7 +81,7 @@ export function AssignmentSubmissionDetail({ detail, submission, onRefresh }) {
     <SubmissionEvidence submission={submission} references={detail.references} />
     <SubmissionReviewPanel key={submission.id} assignmentId={detail.id}
       coverageThreshold={detail.coverageThreshold} onReviewed={onRefresh}
-      submission={submission} backgroundMode />
+      submission={submission} classStatus={detail.classStatus} backgroundMode />
   </div>
 }
 
@@ -133,7 +134,7 @@ export function AssignmentDetailWorkspace({ detail, onRefresh, submissionId = nu
       </nav>
 
       <section className="assignment-detail-hero teacher-assignment-hero" aria-labelledby="assignment-detail-title">
-        {!isEditing ? (
+        {!isEditing || detail.classStatus === 'ARCHIVED' ? (
           <div className="teacher-assignment-hero-content">
             <div className="teacher-assignment-summary">
               <h1 id="assignment-detail-title">{detail.title}</h1>
@@ -143,14 +144,15 @@ export function AssignmentDetailWorkspace({ detail, onRefresh, submissionId = nu
                 <span>{detail.statusLabel}</span>
                 <span>{detail.submissions.length} lượt nộp đã tải</span>
               </div>
+              {detail.classStatus === 'ARCHIVED' && <p role="status">Lớp đã kết thúc. Bài kiểm tra và kết quả chỉ xem được.</p>}
             </div>
             <div className="teacher-assignment-actions">
               <div className="teacher-assignment-action-buttons">
-                <button className="button button-outline" onClick={() => setIsEditing(true)} type="button">Chỉnh sửa</button>
+                {detail.classStatus !== 'ARCHIVED' && <button className="button button-outline" onClick={() => setIsEditing(true)} type="button">Chỉnh sửa</button>}
                 <button
                   aria-describedby={hasProtectedData ? 'assignment-delete-help' : undefined}
                   className="button button-danger"
-                  disabled={deleteState.status === 'loading' || hasProtectedData}
+                  disabled={detail.classStatus === 'ARCHIVED' || deleteState.status === 'loading' || hasProtectedData}
                   onClick={handleDeleteAssignment}
                   title={hasProtectedData ? 'Không thể xóa bài kiểm tra đã có bài mẫu hoặc bài nộp.' : undefined}
                   type="button"
@@ -249,6 +251,7 @@ function AssignmentDetailPage() {
         ])
         if (active) setState(current => current.assignmentId === assignmentId && current.detail
           ? { ...current, detail: { ...current.detail,
+            classStatus: assignment.class_status ?? current.detail.classStatus,
             referenceAiJob: assignment.reference_ai_job ?? null,
             submissions: (rows ?? []).map(mapTeacherSubmission),
           } }

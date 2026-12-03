@@ -22,6 +22,7 @@ function mapRpcError(error) {
     return new AppError(409, code, 'Bài kiểm tra đã đóng hoặc hết hạn nộp.')
   }
   if (code === 'UPLOAD_EXPIRED') return new AppError(409, code, 'Phiên tải ảnh đã hết hạn.')
+  if (code === 'CLASS_ARCHIVED') return new AppError(409, code, 'Lớp đã kết thúc, không nhận bài nộp mới.')
   if (code === 'UPLOAD_INCOMPLETE') return new AppError(409, code, 'Chưa tải đủ ảnh để hoàn tất bài nộp.')
   if (code === 'UPLOAD_NOT_FOUND') return new AppError(404, code, 'Không tìm thấy phiên tải ảnh.')
   if (code === 'STUDENT_NOT_ENROLLED' || code === 'SUBMISSION_ROLE_FORBIDDEN' || code === 'AUTH_REQUIRED') {

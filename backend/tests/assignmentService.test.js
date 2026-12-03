@@ -114,7 +114,7 @@ test('assigned teacher gets an assignment after its class is checked', async () 
 
   assert.deepEqual(
     await service.getAssignment(teacherAuth(supabase), assignmentId),
-    assignment,
+    { ...assignment, class_status: 'ACTIVE' },
   )
 })
 
@@ -180,6 +180,26 @@ test('assigned teacher cannot create an assignment in an archived class', async 
     (error) => error.status === 409 && error.code === 'CLASS_ARCHIVED',
   )
   assert.equal(supabase.calls.some((call) => call.operation === 'insert'), false)
+})
+
+test('assigned teacher cannot edit or delete an assignment in an archived class', async (context) => {
+  for (const operation of ['update', 'delete']) {
+    await context.test(operation, async () => {
+      const supabase = createQueuedSupabase([
+        { data: assignment, error: null },
+        { data: { id: classId, teacher_id: teacherId, status: 'ARCHIVED' }, error: null },
+      ])
+      const service = createAssignmentService()
+
+      await assert.rejects(
+        operation === 'update'
+          ? service.updateAssignment(teacherAuth(supabase), assignmentId, { title: 'Tên mới' })
+          : service.deleteAssignment(teacherAuth(supabase), assignmentId),
+        error => error.status === 409 && error.code === 'CLASS_ARCHIVED',
+      )
+      assert.equal(supabase.calls.some(call => ['update', 'delete'].includes(call.operation)), false)
+    })
+  }
 })
 
 test('assigned teacher updates allowed fields without moving the assignment', async () => {

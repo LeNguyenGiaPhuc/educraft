@@ -101,6 +101,15 @@ test('teacher cannot start a student upload session', async () => {
   assert.equal(client.calls.length, 0)
 })
 
+test('archived class cannot start a new upload session', async () => {
+  const client = { async rpc() { return { data: null, error: { message: 'CLASS_ARCHIVED' } } } }
+  const { service, auth } = createService(client)
+
+  await assert.rejects(service.start(auth, assignmentId), error => (
+    error.status === 409 && error.code === 'CLASS_ARCHIVED'
+  ))
+})
+
 test('cleanup keeps submitted pages and removes only unselected uploads', async () => {
   const deleted = []
   const updates = []

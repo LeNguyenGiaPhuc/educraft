@@ -55,3 +55,12 @@ export const correctResultSchema = {
     reason: z.string().trim().min(1).max(500),
   }).strict(),
 }
+
+export const createManualResultSchema = {
+  params: z.object({ submissionId }),
+  body: z.object({
+    final_status: z.enum(['COMPLETED', 'NEEDS_COMPLETION']),
+    coverage_score: z.number().min(0).max(100),
+    feedback: z.string().trim().min(1).max(2000),
+  }).strict(),
+}

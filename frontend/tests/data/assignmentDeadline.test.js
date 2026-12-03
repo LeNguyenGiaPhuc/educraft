@@ -35,6 +35,12 @@ test('respects an explicitly closed assignment even before its deadline', () => 
   assert.equal(getAssignmentAvailability({ dueAt, statusTone: 'closed' }, deadline - 1).isOpen, false)
 })
 
+test('an archived class keeps assignment history visible but blocks new submissions', () => {
+  const result = getAssignmentAvailability({ dueAt, statusTone: 'active', classStatus: 'ARCHIVED' }, deadline - 1)
+  assert.equal(result.isOpen, false)
+  assert.match(result.message, /Lớp đã kết thúc/)
+})
+
 test('normalizes teacher datetime-local values to an API-compatible RFC 3339 deadline', () => {
   assert.equal(toCanonicalDeadline('2026-09-18T23:59'), '2026-09-18T23:59:00+07:00')
   assert.equal(toCanonicalDeadline(dueAt), dueAt)
