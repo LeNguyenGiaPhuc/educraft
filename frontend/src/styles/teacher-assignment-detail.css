@@ -21,6 +21,40 @@
 .teacher-kinetic-shell .tk-assignment-detail [role=tabpanel][hidden] { display: none; }
 .teacher-kinetic-shell .tk-detail-review-grid { display: grid; grid-template-columns: minmax(220px,.7fr) minmax(270px,1.15fr) minmax(300px,1fr); gap: 24px; align-items: start; }
 .teacher-kinetic-shell .tk-detail-review-grid > * { min-width: 0; }
+.teacher-kinetic-shell .tk-attempts-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 24px; }
+.teacher-kinetic-shell .tk-attempts-heading p { margin: 8px 0 0; color: var(--tk-muted); font-size: 13px; }
+.teacher-kinetic-shell .tk-attempts-tools { display: grid; gap: 8px; max-width: 680px; margin: 0 0 24px; padding-top: 18px; border-top: 1px solid var(--tk-line); }
+.teacher-kinetic-shell .tk-attempts-tools label { font-size: 13px; font-weight: 600; }
+.teacher-kinetic-shell .tk-attempts-tools input { min-height: 46px; padding: 10px 12px; border: 1px solid var(--tk-navy); border-radius: 2px; background: var(--tk-paper); color: var(--tk-navy); font: inherit; }
+.teacher-kinetic-shell .tk-attempts-scroll { max-height: 620px; overflow: auto; border: 1px solid var(--tk-line); }
+.teacher-kinetic-shell .tk-attempts-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; font-size: 13px; line-height: 1.6; }
+.teacher-kinetic-shell .tk-attempts-table th { position: sticky; top: 0; z-index: 1; padding: 14px 12px; background: var(--tk-deep); color: var(--tk-paper); font-size: 12px; }
+.teacher-kinetic-shell .tk-attempts-table td { padding: 18px 12px; border-bottom: 1px solid var(--tk-line); vertical-align: top; overflow-wrap: anywhere; }
+.teacher-kinetic-shell .tk-attempts-table tr:last-child td { border-bottom: 0; }
+.teacher-kinetic-shell .tk-attempts-table tbody tr:hover,
+.teacher-kinetic-shell .tk-attempts-table tbody tr:focus-within { background: var(--tk-selected); }
+.teacher-kinetic-shell .tk-attempts-table th:first-child { width: 20%; }
+.teacher-kinetic-shell .tk-attempts-table th:nth-child(2) { width: 16%; }
+.teacher-kinetic-shell .tk-attempts-table th:nth-child(3) { width: 11%; }
+.teacher-kinetic-shell .tk-attempts-table th:nth-child(4) { width: 28%; }
+.teacher-kinetic-shell .tk-attempts-table th:nth-child(5) { width: 14%; }
+.teacher-kinetic-shell .tk-attempts-table th:last-child { width: 11%; }
+.teacher-kinetic-shell .tk-attempts-table td:first-child strong,
+.teacher-kinetic-shell .tk-attempts-table td:first-child span { display: block; }
+.teacher-kinetic-shell .tk-attempts-table td:first-child strong { font-size: 15px; }
+.teacher-kinetic-shell .tk-attempts-table td:first-child span:last-child,
+.teacher-kinetic-shell .tk-attempts-table small { color: var(--tk-muted); font-size: 12px; }
+.teacher-kinetic-shell .tk-attempts-table small { display: block; margin-top: 8px; }
+.teacher-kinetic-shell .tk-attempts .tk-record-position { color: var(--tk-russet); font-weight: 700; }
+.teacher-kinetic-shell .tk-attempts-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 18px; font-size: 12px; }
+.teacher-kinetic-shell .tk-attempts-pagination nav { display: flex; align-items: center; gap: 10px; }
+.teacher-kinetic-shell .tk-attempts-pagination button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--tk-navy); background: var(--tk-paper); color: var(--tk-navy); }
+.teacher-kinetic-shell .tk-attempts-pagination button:disabled { opacity: .5; }
+.teacher-kinetic-shell .tk-assignment-detail .tk-record-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--tk-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.teacher-kinetic-shell .tk-assignment-detail .tk-record-link:hover { color: var(--tk-russet); }
+.teacher-kinetic-shell .tk-attempt-detail { padding: 22px; border: 1px solid var(--tk-navy); background: var(--tk-paper); box-shadow: 6px 8px 0 rgba(31,51,64,.22); }
+.teacher-kinetic-shell .tk-attempt-detail > .tk-record-link { margin-bottom: 18px; }
+.teacher-kinetic-shell .tk-attempt-detail .tk-detail-review-grid { grid-template-columns: minmax(0,1.2fr) minmax(300px,1fr); }
 .teacher-kinetic-shell .tk-assignment-detail h2 { font: 800 22px/1.2 var(--tk-font-display); margin: 0 0 10px; }
 .teacher-kinetic-shell .tk-submission-navigator > p,
 .teacher-kinetic-shell .tk-evidence header p { color: var(--tk-muted); font-size: 12px; line-height: 1.6; margin: 0 0 18px; }
@@ -54,6 +88,8 @@
 .teacher-kinetic-shell .tk-detail-refresh-error button { min-height: 44px; color: var(--tk-navy); background: var(--tk-paper); border: 1px solid var(--tk-navy); padding: 8px 16px; }
 @media(max-width:1100px) { .teacher-kinetic-shell .tk-detail-review-grid { grid-template-columns: minmax(200px,.7fr) minmax(0,1.3fr); } .teacher-kinetic-shell .tk-detail-review-grid > .tk-review-workspace { grid-column: 2; } }
 @media(max-width:800px) { .teacher-kinetic-shell .tk-detail-review-grid { grid-template-columns: 1fr; } .teacher-kinetic-shell .tk-detail-review-grid > .tk-review-workspace,.teacher-kinetic-shell .tk-review-empty { grid-column: auto; } .teacher-kinetic-shell .tk-submission-archive .teacher-submission-list { max-height: 260px; } .teacher-kinetic-shell .tk-assignment-detail .teacher-assignment-hero-content { flex-direction: column; } .teacher-kinetic-shell .tk-assignment-detail .teacher-assignment-actions { flex-basis: auto; } }
+@media(max-width:800px) { .teacher-kinetic-shell .tk-attempt-detail .tk-detail-review-grid { grid-template-columns: 1fr; } .teacher-kinetic-shell .tk-attempts-table,.teacher-kinetic-shell .tk-attempts-table tbody { display: block; } .teacher-kinetic-shell .tk-attempts-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; } .teacher-kinetic-shell .tk-attempts-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 18px; border-bottom: 1px solid var(--tk-line); } .teacher-kinetic-shell .tk-attempts-table td { display: block; padding: 0; border: 0; } .teacher-kinetic-shell .tk-attempts-table td::before { display: block; content: attr(data-label); color: var(--tk-muted); font-size: 12px; } .teacher-kinetic-shell .tk-attempts-table td:first-child,.teacher-kinetic-shell .tk-attempts-table td:nth-child(4) { grid-column: 1/-1; } .teacher-kinetic-shell .tk-attempts-table td:first-child::before { display: none; } }
 @media(max-width:560px) { .teacher-kinetic-shell .tk-assignment-detail [role=tabpanel] { padding: 16px 12px; } .teacher-kinetic-shell .tk-assignment-detail .teacher-assignment-hero { padding: 18px; } .teacher-kinetic-shell .tk-detail-folders { padding: 0 6px; } .teacher-kinetic-shell .tk-detail-folders button { padding: 12px 16px; } }
+@media(max-width:560px) { .teacher-kinetic-shell .tk-attempt-detail { padding: 16px 12px; } .teacher-kinetic-shell .tk-attempts-table tr { grid-template-columns: 1fr; } .teacher-kinetic-shell .tk-attempts-table td { grid-column: 1/-1; } }
 @media(prefers-reduced-motion:reduce) { .teacher-kinetic-shell .tk-detail-folders button { transition: none; } }
 

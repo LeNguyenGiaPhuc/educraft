@@ -14,6 +14,21 @@ export const submissionDetailParamsSchema = {
   }),
 }
 
+export const uploadSessionParamsSchema = {
+  params: z.object({ uploadId: z.uuid('ID phiên tải ảnh không hợp lệ.') }),
+}
+
+export const uploadPageSchema = {
+  body: z.object({ client_file_key: z.uuid('Mã ảnh tải lên không hợp lệ.') }).strict(),
+}
+
+export const completeUploadSchema = {
+  params: z.object({ uploadId: z.uuid('ID phiên tải ảnh không hợp lệ.') }),
+  body: z.object({
+    ordered_file_ids: z.array(z.uuid('ID ảnh không hợp lệ.')).min(1, 'Chọn ít nhất một ảnh.'),
+  }).strict(),
+}
+
 export const finalizeSubmissionSchema = {
   params: z.object({ submissionId }),
   body: z.object({
@@ -27,5 +42,16 @@ export const finalizeSubmissionSchema = {
     feedback: z.string('Nhận xét cuối là bắt buộc.')
       .trim()
       .min(1, 'Nhận xét cuối không được để trống.'),
+  }).strict(),
+}
+
+export const correctResultSchema = {
+  params: z.object({ submissionId }),
+  body: z.object({
+    expected_version: z.number().int().positive(),
+    final_status: z.enum(['COMPLETED', 'NEEDS_COMPLETION']),
+    coverage_score: z.number().min(0).max(100),
+    feedback: z.string().trim().min(1).max(2000),
+    reason: z.string().trim().min(1).max(500),
   }).strict(),
 }

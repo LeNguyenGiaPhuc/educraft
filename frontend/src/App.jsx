@@ -118,6 +118,10 @@ function AppRoutes() {
               path="/classes/:classId/assignments/:assignmentId"
               element={<AssignmentDetailPage currentUser={currentTeacher} />}
             />
+            <Route
+              path="/classes/:classId/assignments/:assignmentId/submissions/:submissionId"
+              element={<AssignmentDetailPage currentUser={currentTeacher} />}
+            />
           </Route>
         </Route>
       </Route>

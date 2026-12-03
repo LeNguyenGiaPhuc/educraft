@@ -4,10 +4,14 @@ import { formatSubmissionAttempt } from '../../data/teacherSubmissionView.js'
 import { finalStatusLabel, formatSubmissionDate } from './assignmentDetailView.js'
 
 function submissionStatusLabel(submission) {
+  if (submission.aiJob?.status === 'FAILED' && submission.coverageScore == null) return 'AI chưa tạo được kết quả'
+  if (submission.coverageScore != null) {
+    return `${submission.coverageScore}% · ${finalStatusLabel(submission.finalStatus)}`
+  }
   if (submission.status === 'approved') {
     return `Đã chốt · ${finalStatusLabel(submission.finalStatus)}`
   }
-  return 'Chờ giáo viên chốt'
+  return submission.aiJob?.status === 'WAITING_REFERENCE' ? 'Chờ phân tích bài mẫu' : 'AI đang phân tích'
 }
 
 export default function SubmissionList({ submissions, selectedId, onSelect }) {
@@ -46,6 +50,10 @@ export default function SubmissionList({ submissions, selectedId, onSelect }) {
                 .join(' · ')}
             </span>
             <span>{submission.fileName} · {formatSubmissionDate(submission.submittedAt)}</span>
+            {submission.isUpdating && <span>Đang cập nhật theo bài mẫu mới</span>}
+            {submission.isUpdating && submission.aiJob?.status === 'FAILED' && <span>Chưa cập nhật được theo bài mẫu mới</span>}
+            {submission.resultNote && <span>Ghi chú AI: {submission.resultNote}</span>}
+            {submission.duplicateNote && <span role="note">{submission.duplicateNote}</span>}
           </span>
           <span className={`submission-list-status teacher-submission-status${submission.status === 'approved' ? ' submission-list-status-approved teacher-submission-status-approved' : ''}`}>
             {submissionStatusLabel(submission)}

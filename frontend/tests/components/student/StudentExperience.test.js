@@ -48,12 +48,27 @@ test('history is bounded to 20 attempts, preserves distinct IDs and finalized fe
 
 test('upload pending disables file and submit, retains selected filename and genuine validation error', () => {
   const html = render(Form, { assignment, availability: { isOpen: true }, form: { fileName: 'ảnh bài ghi.png' }, errors: { file: 'Sai định dạng' }, request: { status: 'loading' }, onFileChange() {}, onSubmit() {} })
-  assert.match(html, /accept="image\/png,image\/jpeg"/)
+  assert.match(html, /accept="image\/png,image\/jpeg,image\/webp"/)
   assert.match(html, /disabled=""[^>]*name="file"|name="file"[^>]*disabled=""/)
   assert.match(html, /Sai định dạng/)
   assert.match(html, /ảnh bài ghi.png/)
   assert.match(html, /aria-busy="true"/)
-  assert.doesNotMatch(html, /image\/webp|application\/pdf/)
+  assert.doesNotMatch(html, /application\/pdf/)
+})
+
+test('student form accepts several pages and shows their current order before upload', () => {
+  const html = render(Form, {
+    assignment,
+    availability: { isOpen: true },
+    form: { fileName: 'hai ảnh', files: [{ name: 'trang-2.png' }, { name: 'trang-1.png' }] },
+    errors: {},
+    request: { status: 'idle' },
+    onFileChange() {}, onSubmit() {}, onMoveFile() {}, onRemoveFile() {},
+  })
+  assert.match(html, /multiple=""/)
+  assert.ok(html.indexOf('trang-2.png') < html.indexOf('trang-1.png'))
+  assert.match(html, /Đưa lên|Chuyển lên/)
+  assert.match(html, /Bỏ ảnh/)
 })
 
 test('protected pending has neutral placeholders and no identity, file or result', () => {

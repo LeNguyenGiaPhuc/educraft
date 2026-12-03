@@ -168,8 +168,14 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
       </div>
 
       <p className="assignment-detail-card-description">
-        Ảnh bài mẫu dùng để đối chiếu khi AI phân tích và giáo viên chấm duyệt.
+        Ảnh bài mẫu được AI phân tích tự động để đối chiếu với bài nộp.
       </p>
+
+      {references.length > 0 && <p role="status" aria-live="polite">
+        {assignment.referenceAiJob?.status === 'DONE' ? 'AI đã chuẩn bị xong bài mẫu.'
+          : assignment.referenceAiJob?.status === 'FAILED' ? 'AI chưa phân tích được bài mẫu; bài nộp đang chờ.'
+            : 'AI đang chuẩn bị bài mẫu.'}
+      </p>}
 
       <ReferenceFeedback
         state={editor.notice ?? { status: 'idle' }}

@@ -1,5 +1,5 @@
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
-const ACCEPTED_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png']
+const ACCEPTED_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp']
 
 export const FINAL_REVIEW_STATUSES = Object.freeze([
   'completed',
@@ -19,17 +19,25 @@ export function getFinalReviewStatusLabel(status) {
 
 export function validateSubmissionForm(form = {}) {
   const errors = {}
-  const fileName = String(form.fileName ?? '').trim().toLowerCase()
-  const fileSizeBytes = Number(form.fileSizeBytes)
+  const files = Array.isArray(form.files)
+    ? form.files
+    : form.fileName ? [{ name: form.fileName, size: form.fileSizeBytes }] : []
 
-  if (!fileName) {
+  if (files.length === 0) {
     errors.file = 'Chọn ảnh bài ghi để nộp.'
-  } else if (!ACCEPTED_FILE_EXTENSIONS.some((extension) => fileName.endsWith(extension))) {
-    errors.file = 'Chỉ nhận file JPG, JPEG hoặc PNG.'
-  } else if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
-    errors.file = 'File bài ghi không hợp lệ.'
-  } else if (fileSizeBytes > MAX_FILE_SIZE_BYTES) {
-    errors.file = 'Kích thước file không được vượt quá 5 MB.'
+  } else {
+    for (const file of files) {
+      const fileName = String(file.name ?? '').trim().toLowerCase()
+      const fileSizeBytes = Number(file.size)
+      if (!ACCEPTED_FILE_EXTENSIONS.some((extension) => fileName.endsWith(extension))) {
+        errors.file = 'Chỉ nhận file JPG, JPEG, PNG hoặc WebP.'
+      } else if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
+        errors.file = 'File bài ghi không hợp lệ.'
+      } else if (fileSizeBytes > MAX_FILE_SIZE_BYTES) {
+        errors.file = 'Kích thước file không được vượt quá 5 MB.'
+      }
+      if (errors.file) break
+    }
   }
 
   return errors

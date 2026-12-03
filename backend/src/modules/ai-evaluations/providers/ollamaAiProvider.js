@@ -3,6 +3,10 @@ import sharp from 'sharp'
 import {
   AI_PROMPT_VERSION,
   CHECKER_PROMPT_VERSION,
+  DUPLICATE_PROMPT_VERSION,
+  buildDuplicatePrompt,
+  duplicateComparisonJsonSchema,
+  parseDuplicateComparison,
   buildCheckerPrompt,
   buildEvaluationPrompt,
   checkerResultJsonSchema,
@@ -181,6 +185,11 @@ function parseJsonResponse(response, parser) {
   }
 }
 
+function parseStrictJsonResponse(response, parser) {
+  try { return parser(JSON.parse(cleanJsonText(responseText(response)))) }
+  catch { throw invalidProviderResponse() }
+}
+
 const OLLAMA_MAX_IMAGE_DIMENSION = 1024
 
 async function prepareOllamaImage(image) {
@@ -327,7 +336,7 @@ export function createOllamaAiProvider({
     throw providerFailed()
   }
 
-  async function transcribePage(image, source, onInteraction) {
+  async function transcribePage(image, source, onInteraction, strict = false) {
     const response = await createChat({
       content: [
         'Bạn là bộ phận đọc một trang ảnh cho hệ thống EduCraft.',
@@ -342,7 +351,8 @@ export function createOllamaAiProvider({
       promptVersion: AI_PROMPT_VERSION,
       onInteraction,
     })
-    return parseJsonResponse(response, parseSingleImageTranscription)
+    return strict ? parseStrictJsonResponse(response, parseSingleImageTranscription)
+      : parseJsonResponse(response, parseSingleImageTranscription)
   }
 
   async function transcribeInput(input, onInteraction) {
@@ -367,6 +377,36 @@ export function createOllamaAiProvider({
   }
 
   return {
+    async compareHandwrittenPages({ firstImage, secondImage }, { onInteraction } = {}) {
+      const response = await createChat({
+        content: buildDuplicatePrompt(), images: [firstImage, secondImage],
+        schema: duplicateComparisonJsonSchema, stage: 'duplicate',
+        promptVersion: DUPLICATE_PROMPT_VERSION, onInteraction,
+      })
+      return parseJsonResponse(response, parseDuplicateComparison)
+    },
+    transcribePage,
+    async evaluateTranscriptions(input, { onInteraction } = {}) {
+      const startedAt = now()
+      const response = await createChat({
+        content: buildEvaluationPrompt({
+          assignmentTitle: input.assignmentTitle,
+          coverageThreshold: input.coverageThreshold,
+          referenceTranscription: input.referenceTranscription,
+          studentTranscription: input.studentTranscription,
+        }),
+        schema: evaluationSuggestionJsonSchema,
+        stage: 'evaluation', promptVersion: AI_PROMPT_VERSION, onInteraction,
+      })
+      return parseProviderResult({
+        ...parseStrictJsonResponse(response, parseEvaluationSuggestion),
+        reference_transcription: input.referenceTranscription,
+        student_transcription: input.studentTranscription,
+        uncertain_content: input.uncertainContent ?? [],
+        provider: 'ollama', model_name: model, model_version: model,
+        prompt_version: AI_PROMPT_VERSION, latency_ms: Math.max(0, now() - startedAt),
+      })
+    },
     async evaluate(input, { onInteraction, onProgress } = {}) {
       const startedAt = now()
       const transcription = await transcribeInput(input, onInteraction)

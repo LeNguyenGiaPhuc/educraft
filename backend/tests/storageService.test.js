@@ -116,6 +116,31 @@ test('submission upload uses its own bucket and an extension derived from conten
   assert.equal(client.calls[0].bucket, STUDENT_SUBMISSIONS_BUCKET)
 })
 
+test('expired upload cleanup can list every page across Storage pages', async () => {
+  const offsets = []
+  const client = {
+    storage: {
+      from(bucket) {
+        assert.equal(bucket, STUDENT_SUBMISSIONS_BUCKET)
+        return {
+          async list(prefix, { offset }) {
+            assert.equal(prefix, submissionId)
+            offsets.push(offset)
+            const names = Array.from({ length: offset === 0 ? 100 : 1 }, (_, index) => ({
+              name: `page-${offset + index}.jpg`,
+            }))
+            return { data: names, error: null }
+          },
+        }
+      },
+    },
+  }
+  const paths = await buildService().listSubmissionSessionFiles({ client, uploadId: submissionId })
+  assert.equal(paths.length, 101)
+  assert.equal(paths.at(-1), `${submissionId}/page-100.jpg`)
+  assert.deepEqual(offsets, [0, 100])
+})
+
 test('client paths are rejected and original filenames cannot traverse directories', async () => {
   const client = createFakeClient()
   const service = buildService()
@@ -196,6 +221,13 @@ test('bulk cleanup validates paths and removes each bucket in one request', asyn
     { operation: 'remove', bucket: REFERENCE_MATERIALS_BUCKET, paths: referencePaths },
     { operation: 'remove', bucket: STUDENT_SUBMISSIONS_BUCKET, paths: submissionPaths },
   ])
+})
+
+test('cleanup removes more than 100 pages in bounded storage requests', async () => {
+  const client = createFakeClient()
+  const paths = Array.from({ length: 205 }, (_, index) => `${submissionId}/page-${index}.png`)
+  await buildService().removeSubmissionFiles({ client, paths })
+  assert.deepEqual(client.calls.filter(call => call.operation === 'remove').map(call => call.paths.length), [100, 100, 5])
 })
 
 test('private file access returns a short-lived signed URL', async () => {

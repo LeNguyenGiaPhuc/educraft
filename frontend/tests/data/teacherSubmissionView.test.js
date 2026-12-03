@@ -64,3 +64,15 @@ test('selects the exact submission ID without renumbering same-Student attempts'
   assert.equal(selected.attemptNumber, 2)
   assert.deepEqual(attempts.map((attempt) => attempt.attemptNumber), [1, 2])
 })
+
+test('maps a published AI percentage and review note without a teacher finalization', () => {
+  const row = mapTeacherSubmission({ ...apiSubmission('s', 1), published_result: {
+    source: 'AI', coverage_score: 42, final_status: 'NEEDS_COMPLETION',
+    feedback: 'Cần bổ sung.', note: 'Kiểm tra chéo đề nghị xem lại.', version: 2,
+    is_updating: true,
+  } })
+  assert.equal(row.coverageScore, 42)
+  assert.equal(row.status, 'approved')
+  assert.equal(row.resultNote, 'Kiểm tra chéo đề nghị xem lại.')
+  assert.equal(row.isUpdating, true)
+})

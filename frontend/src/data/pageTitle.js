@@ -6,6 +6,7 @@ const ROUTE_TITLES = [
   [/^\/admin(?:\/|$)/, 'Tổng quan quản trị'],
   [/^\/assignments\/new(?:\/|$)/, 'Tạo bài kiểm tra'],
   [/^\/classes\/[^/]+\/assignments\/new(?:\/|$)/, 'Tạo bài kiểm tra'],
+  [/^\/classes\/[^/]+\/assignments\/[^/]+\/submissions\/[^/]+(?:\/|$)/, 'Chi tiết lượt nộp'],
   [/^\/classes\/[^/]+\/assignments\/[^/]+(?:\/|$)/, 'Chi tiết bài kiểm tra'],
   [/^\/classes\/[^/]+(?:\/|$)/, 'Chi tiết lớp học'],
   [/^\/teacher(?:\/|$)/, 'Tổng quan lớp học'],

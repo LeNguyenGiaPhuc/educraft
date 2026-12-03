@@ -7,6 +7,8 @@ import { createAiEvaluationController } from './modules/ai-evaluations/aiEvaluat
 import { createAiEvaluationRouter } from './modules/ai-evaluations/aiEvaluationRoutes.js'
 import { createAiEvaluationStreamRouter } from './modules/ai-evaluations/aiEvaluationStreamRoutes.js'
 import { createAiEvaluationInputService } from './modules/ai-evaluations/aiEvaluationInputService.js'
+import { createAiJobWorker } from './modules/ai-evaluations/aiJobWorker.js'
+import { createBackgroundEvaluationService } from './modules/ai-evaluations/backgroundEvaluationService.js'
 import { createAiUsageController } from './modules/ai-evaluations/aiUsageController.js'
 import { createAiUsageRouter } from './modules/ai-evaluations/aiUsageRoutes.js'
 import {
@@ -39,6 +41,10 @@ import { createStorageService } from './modules/storage/storageService.js'
 import { createSubmissionController } from './modules/submissions/submissionController.js'
 import { createSubmissionRouter } from './modules/submissions/submissionRoutes.js'
 import { createSubmissionService } from './modules/submissions/submissionService.js'
+import { createSubmissionUploadService } from './modules/submissions/submissionUploadService.js'
+import { createSubmissionUploadRouter } from './modules/submissions/submissionUploadRoutes.js'
+import { createDuplicateReviewService } from './modules/submissions/duplicateReviewService.js'
+import { createDuplicateRouter } from './modules/submissions/duplicateRoutes.js'
 import { createStudentDashboardController } from './modules/students/studentDashboardController.js'
 import { createStudentDashboardRouter } from './modules/students/studentDashboardRoutes.js'
 import { createStudentDashboardService } from './modules/students/studentDashboardService.js'
@@ -101,7 +107,7 @@ export function createDependencies(config) {
     authenticate,
   })
 
-  const assignmentService = createAssignmentService()
+  const assignmentService = createAssignmentService({ adminClient: gateway.adminClient })
   const assignmentController = createAssignmentController({ assignmentService })
   const assignmentRouter = createAssignmentRouter({
     controller: assignmentController,
@@ -132,6 +138,16 @@ export function createDependencies(config) {
     authenticate,
     imageUpload: createRequiredImageUpload(),
   })
+  const submissionUploadService = createSubmissionUploadService({
+    adminClient: gateway.adminClient,
+    storageService,
+    submissionService,
+  })
+  const submissionUploadRouter = createSubmissionUploadRouter({
+    service: submissionUploadService,
+    authenticate,
+    imageUpload: createRequiredImageUpload(),
+  })
   const studentService = createStudentDashboardService()
   const studentController = createStudentDashboardController({ studentService })
   const studentRouter = createStudentDashboardRouter({
@@ -148,6 +164,22 @@ export function createDependencies(config) {
   })
   const provider = createAiProvider(config)
   const aiUsageRecorder = createAiUsageRecorder({ adminClient: gateway.adminClient })
+  const duplicateReviewService = createDuplicateReviewService({
+    adminClient: gateway.adminClient, storageService, provider, submissionService,
+    usageRecorder: aiUsageRecorder,
+  })
+  const duplicateRouter = createDuplicateRouter({ service: duplicateReviewService, authenticate })
+  const backgroundEvaluationService = createBackgroundEvaluationService({
+    adminClient: gateway.adminClient, storageService, provider, usageRecorder: aiUsageRecorder,
+  })
+  const aiJobWorker = createAiJobWorker({
+    adminClient: gateway.adminClient,
+    handlers: {
+      PREPARE_REFERENCE: job => backgroundEvaluationService.prepare(job.target_id, job.reference_revision),
+      EVALUATE_SUBMISSION: job => backgroundEvaluationService.evaluate(job.target_id, job.reference_revision),
+      CHECK_DUPLICATE: job => duplicateReviewService.check(job.target_id),
+    },
+  })
   const aiEvaluationService = createAiEvaluationService({
     adminClient: gateway.adminClient,
     assignmentService,
@@ -186,14 +218,18 @@ export function createDependencies(config) {
     assignmentRouter,
     aiEvaluationRouter,
     aiEvaluationStreamRouter,
+    aiJobWorker,
     aiUsageRouter,
     authRouter,
     authenticate,
     classRouter,
+    duplicateRouter,
     gateway,
     referenceRouter,
     studentRouter,
     submissionRouter,
+    submissionUploadRouter,
+    submissionUploadService,
     teacherClassRouter,
   }
 }

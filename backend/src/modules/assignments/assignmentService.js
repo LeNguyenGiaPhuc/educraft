@@ -7,6 +7,7 @@ const ASSIGNMENT_COLUMNS = [
   'title',
   'due_at',
   'coverage_threshold',
+  'reference_revision',
   'status',
   'created_at',
   'updated_at',
@@ -32,7 +33,7 @@ function throwDatabaseError(result) {
   if (result.error) throw result.error
 }
 
-export function createAssignmentService({ now = Date.now } = {}) {
+export function createAssignmentService({ now = Date.now, adminClient } = {}) {
   function assertOpenBeforeDeadline(assignment) {
     if (assignment.status !== 'OPEN') return
 
@@ -137,7 +138,12 @@ export function createAssignmentService({ now = Date.now } = {}) {
 
     async getAssignment(auth, assignmentId) {
       const { supabase, teacherId } = requireTeacherContext(auth)
-      return getManagedAssignment(supabase, teacherId, assignmentId)
+      const assignment = await getManagedAssignment(supabase, teacherId, assignmentId)
+      if (!adminClient) return assignment
+      const job = await adminClient.from('ai_jobs').select('status,last_error_code')
+        .eq('kind', 'PREPARE_REFERENCE').eq('target_id', assignmentId)
+        .eq('reference_revision', assignment.reference_revision).maybeSingle()
+      return { ...assignment, reference_ai_job: job.error ? null : job.data }
     },
 
     async createAssignment(auth, classId, input) {

@@ -82,3 +82,57 @@ test('effect replay rejects the obsolete GET but accepts the latest lifecycle', 
   first.resolve([row('wrong')]); await one
   assert.deepEqual(session.getSnapshot().history.data.map(item => item.id), ['right'])
 })
+
+test('multiple images are uploaded separately in order before one attempt appears in history', async () => {
+  const calls = []
+  const service = {
+    async startUpload() { calls.push('start'); return { id: 'upload-1' } },
+    async uploadPage(_uploadId, file) {
+      calls.push(file.name)
+      return { id: `${file.name}-id` }
+    },
+    async completeUpload(_uploadId, ids) {
+      calls.push(`complete:${ids.join(',')}`)
+      return row('one-attempt')
+    },
+  }
+  const session = createStudentSubmissionSession('a', service)
+  const first = { name: 'page-1.png' }, second = { name: 'page-2.png' }
+  const sent = await session.submit({ files: [first, second] })
+  assert.equal(sent, true)
+  assert.deepEqual(calls, ['start', 'page-1.png', 'page-2.png',
+    'complete:page-1.png-id,page-2.png-id'])
+  assert.deepEqual(session.getSnapshot().history.data.map(item => item.id), ['one-attempt'])
+})
+
+test('reselecting the same page after remount reuses its upload key', async () => {
+  const keys = []
+  const service = {
+    async startUpload() { return { id: 'same-session' } },
+    async uploadPage(_id, _file, key) { keys.push(key); return { id: 'page-id' } },
+    async completeUpload() { throw new Error('offline') },
+  }
+  const file = () => ({ name: 'page.png', size: 3, lastModified: 42, async arrayBuffer() { return Uint8Array.from([1, 2, 3]).buffer } })
+  await createStudentSubmissionSession('a', service).submit({ files: [file()] })
+  await createStudentSubmissionSession('a', service).submit({ files: [file()] })
+  assert.equal(keys.length, 2)
+  assert.equal(keys[0], keys[1])
+})
+
+test('a lost completion response reconciles the completed attempt after remount', async () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  let starts = 0, uploads = 0, completes = 0
+  const service = {
+    async startUpload() { starts++; return { id: 'upload-1' } },
+    async uploadPage() { uploads++; return { id: 'file-1' } },
+    async completeUpload() { completes++; throw new Error('connection lost') },
+    async getUpload() { return { status: 'COMPLETED', submission_id: 'submission-1' } },
+    async getSubmission() { return row('submission-1') },
+  }
+  const file = { name: 'page.png' }
+  assert.equal(await createStudentSubmissionSession('a', service, { storage }).submit({ files: [file] }), false)
+  assert.equal(await createStudentSubmissionSession('a', service, { storage }).submit({ files: [file] }), true)
+  assert.deepEqual([starts, uploads, completes], [1, 1, 1])
+  assert.equal(values.size, 0)
+})

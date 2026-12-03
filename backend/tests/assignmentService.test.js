@@ -118,6 +118,27 @@ test('assigned teacher gets an assignment after its class is checked', async () 
   )
 })
 
+test('assigned teacher can see whether reference AI preparation has finished', async () => {
+  const supabase = createQueuedSupabase([{ data: assignment, error: null }, assignedClass()])
+  const filters = []
+  const job = { status: 'DONE', last_error_code: null }
+  const adminClient = { from(table) {
+    assert.equal(table, 'ai_jobs')
+    return {
+      select() { return this },
+      eq(column, value) { filters.push([column, value]); return this },
+      async maybeSingle() { return { data: job, error: null } },
+    }
+  } }
+  const service = createAssignmentService({ adminClient })
+  const result = await service.getAssignment(teacherAuth(supabase), assignmentId)
+  assert.equal(result.reference_ai_job.status, 'DONE')
+  assert.deepEqual(filters, [
+    ['kind', 'PREPARE_REFERENCE'], ['target_id', assignmentId],
+    ['reference_revision', assignment.reference_revision],
+  ])
+})
+
 test('create derives class and creator from authenticated context', async () => {
   const created = { ...assignment, status: 'DRAFT' }
   const supabase = createQueuedSupabase([

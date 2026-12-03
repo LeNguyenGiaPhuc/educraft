@@ -1,6 +1,7 @@
 export function mapTeacherSubmission(submission = {}) {
   const file = submission.files?.[0]
   const review = submission.teacher_review
+  const published = submission.published_result
   const student = submission.student
   const isFinalized = submission.status === 'FINALIZED' || review?.is_finalized === true
 
@@ -15,10 +16,17 @@ export function mapTeacherSubmission(submission = {}) {
     attemptNumber: submission.attempt_number,
     fileName: file?.original_filename ?? 'Chưa có file',
     fileUrl: file?.signed_url ?? '',
+    files: submission.files ?? [],
     submittedAt: submission.submitted_at,
-    status: isFinalized ? 'approved' : 'submitted',
-    finalStatus: review?.final_status ?? '',
-    feedback: review?.feedback ?? '',
+    status: isFinalized || published ? 'approved' : 'submitted',
+    finalStatus: published?.final_status ?? review?.final_status ?? '',
+    feedback: published?.feedback ?? review?.feedback ?? '',
+    coverageScore: published?.coverage_score ?? null,
+    resultNote: published?.note ?? '',
+    duplicateNote: submission.duplicate_note ?? '',
+    aiJob: submission.ai_job ?? null,
+    isUpdating: published?.is_updating === true,
+    publishedResult: published ?? null,
     teacherReview: review,
   }
 }

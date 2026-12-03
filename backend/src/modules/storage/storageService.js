@@ -128,9 +128,11 @@ export function createStorageService({ adminClient, createFileId = randomUUID } 
     if (validatedPaths.length === 0) return []
 
     const storageClient = requireStorageClient(client)
-    const result = await storageClient.storage.from(bucket).remove(validatedPaths)
-    if (result.error) {
-      throw new AppError(500, 'STORAGE_REMOVE_FAILED', 'Không thể xóa file ảnh khỏi lưu trữ.')
+    for (let start = 0; start < validatedPaths.length; start += 100) {
+      const result = await storageClient.storage.from(bucket).remove(validatedPaths.slice(start, start + 100))
+      if (result.error) {
+        throw new AppError(500, 'STORAGE_REMOVE_FAILED', 'Không thể xóa file ảnh khỏi lưu trữ.')
+      }
     }
 
     return validatedPaths.map((path) => ({ bucket, path, fullPath: `${bucket}/${path}` }))
@@ -248,6 +250,25 @@ export function createStorageService({ adminClient, createFileId = randomUUID } 
 
     async removeSubmissionFiles({ client, paths }) {
       return removeMany(client, STUDENT_SUBMISSIONS_BUCKET, paths)
+    },
+
+    async listSubmissionSessionFiles({ client, uploadId }) {
+      const storageClient = requireStorageClient(client)
+      const prefix = validateResourceId(uploadId)
+      const paths = []
+      for (let offset = 0; ; offset += 100) {
+        const result = await storageClient.storage.from(STUDENT_SUBMISSIONS_BUCKET)
+          .list(prefix, { limit: 100, offset })
+        if (result.error) {
+          throw new AppError(500, 'STORAGE_LIST_FAILED', 'Không thể kiểm tra ảnh tải lên còn sót.')
+        }
+        const rows = result.data ?? []
+        for (const row of rows) {
+          const path = `${prefix}/${row.name}`
+          if (objectPathPattern.test(path)) paths.push(path)
+        }
+        if (rows.length < 100) return paths
+      }
     },
 
     async createSignedUrl({ client, bucket, path }) {

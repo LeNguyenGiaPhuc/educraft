@@ -18,11 +18,48 @@ const app = createApp({
     expressApp.use('/api', dependencies.assignmentRouter)
     expressApp.use('/api', dependencies.referenceRouter)
     expressApp.use('/api', dependencies.submissionRouter)
+    expressApp.use('/api', dependencies.submissionUploadRouter)
+    expressApp.use('/api', dependencies.duplicateRouter)
     expressApp.use('/api', dependencies.aiEvaluationRouter)
     expressApp.use('/api', dependencies.aiEvaluationStreamRouter)
   },
 })
 
-app.listen(config.PORT, () => {
+const server = app.listen(config.PORT, () => {
   console.log(`EduCraft API listening on port ${config.PORT}`)
 })
+
+let queueRetry = null
+async function startQueue() {
+  try {
+    const check = await dependencies.gateway.adminClient.from('ai_jobs').select('id').limit(1)
+    if (check.error) return false
+    dependencies.aiJobWorker.start()
+    clearInterval(queueRetry)
+    return true
+  } catch (error) {
+    console.error('Không thể kết nối hàng đợi AI:', error?.code ?? 'UNKNOWN')
+    return false
+  }
+}
+if (!await startQueue()) {
+  console.warn('AI chạy nền chưa sẵn sàng; sẽ thử lại sau khi kết nối hoặc áp dụng migration.')
+  queueRetry = setInterval(startQueue, 30000)
+  queueRetry.unref()
+}
+
+const uploadCleanup = setInterval(() => {
+  dependencies.submissionUploadService.cleanupExpired().catch((error) => {
+    console.error('Không thể dọn phiên tải ảnh cũ:', error?.code ?? 'UNKNOWN')
+  })
+}, 60 * 60 * 1000)
+uploadCleanup.unref()
+
+async function shutdown() {
+  clearInterval(queueRetry)
+  clearInterval(uploadCleanup)
+  await dependencies.aiJobWorker.stop()
+  server.close()
+}
+process.once('SIGINT', shutdown)
+process.once('SIGTERM', shutdown)

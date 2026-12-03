@@ -25,6 +25,15 @@ test('reference archive uses semantic compact records without downloading docume
   assert.match(html, /100 bài mẫu/)
 })
 
+test('reference archive shows automatic analysis status to the teacher', () => {
+  const references = [{ id: 'r1', fileName: 'Bài mẫu.png', uploadedAt: '2026-10-14T01:00:00Z' }]
+  const html = renderToStaticMarkup(React.createElement(components.ReferenceCard, {
+    assignment: { id: 'a1', referenceAiJob: { status: 'DONE' } }, references, onChanged() {},
+  }))
+  assert.match(html, /AI đã chuẩn bị xong bài mẫu/)
+  assert.doesNotMatch(html, /Phân tích bằng AI/)
+})
+
 test('reference editor keeps validation relationship and pending controls accessible', () => {
   const html = renderToStaticMarkup(React.createElement(components.ReferenceEditor, {
     editor: { mode: 'replace', referenceId: 'ref-2', file: { name: 'bài-mẫu.png' }, error: 'File không hợp lệ', status: 'loading' },

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 
 import AiResultCard from '../components/assignment-detail/AiResultCard.jsx'
@@ -11,14 +11,13 @@ import {
 import SubmissionList from '../components/assignment-detail/SubmissionList.jsx'
 import SubmissionReviewPanel from '../components/assignment-detail/SubmissionReviewPanel.jsx'
 import SubmissionEvidence from '../components/assignment-detail/SubmissionEvidence.jsx'
-import { createReviewSession } from '../components/assignment-detail/reviewSession.js'
+import AssignmentSubmissionTable from '../components/assignment-detail/AssignmentSubmissionTable.jsx'
 import { assignmentDetailFailure } from '../data/assignmentDetailState.js'
 import '../styles/teacher-assignment-detail.css'
 import PageErrorState from '../components/PageErrorState.jsx'
 import { formatAssignmentDeadline } from '../data/assignmentDeadline.js'
 import {
   mapTeacherSubmission,
-  selectTeacherSubmission,
 } from '../data/teacherSubmissionView.js'
 import { assignmentService } from '../services/assignmentService.js'
 import { referenceService } from '../services/referenceService.js'
@@ -52,6 +51,7 @@ function mapAssignment(assignment = {}, classroom) {
     status: assignment.status ?? 'DRAFT',
     statusLabel: status.label,
     statusTone: status.tone,
+    referenceAiJob: assignment.reference_ai_job ?? null,
     classroom,
   }
 }
@@ -75,20 +75,35 @@ function AssignmentDetailError({ message }) {
   )
 }
 
-export function AssignmentDetailWorkspace({ detail, onRefresh }) {
+export function AssignmentSubmissionDetail({ detail, submission, onRefresh }) {
+  return <div className="tk-detail-review-grid">
+    <SubmissionEvidence submission={submission} references={detail.references} />
+    <SubmissionReviewPanel key={submission.id} assignmentId={detail.id}
+      coverageThreshold={detail.coverageThreshold} onReviewed={onRefresh}
+      submission={submission} backgroundMode />
+  </div>
+}
+
+export function AssignmentDetailWorkspace({ detail, onRefresh, submissionId = null }) {
   const navigate = useNavigate()
-  const [selectedSubmissionId, setSelectedSubmissionId] = useState(detail.submissions[0]?.id ?? null)
+  const [selectedDetail, setSelectedDetail] = useState(null)
+  const [detailError, setDetailError] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   const [deleteState, setDeleteState] = useState({ status: 'idle' })
   const [section, setSection] = useState('review')
-  const [reviewSession] = useState(() => createReviewSession(detail.id))
-  useSyncExternalStore(reviewSession.subscribeWorkspace, reviewSession.getRevision, reviewSession.getRevision)
-  const displayedSubmissions = detail.submissions.map(row => {
-    const entry = reviewSession.get(row.id)
-    return entry?.finalized ? { ...row, status: 'approved', finalStatus: entry.form.finalStatus, feedback: entry.form.feedback } : row
-  })
   const hasProtectedData = detail.references.length > 0 || detail.submissions.length > 0
-  const selectedSubmission = selectTeacherSubmission(displayedSubmissions, selectedSubmissionId)
+  const selectedRow = submissionId ? detail.submissions.find(row => row.id === submissionId) : null
+  const selectedSubmission = selectedRow && selectedDetail?.id === selectedRow.id
+    ? { ...selectedRow, files: selectedDetail.files, fileUrl: selectedDetail.fileUrl }
+    : selectedRow
+  useEffect(() => {
+    if (!selectedRow?.id) return undefined
+    let active = true
+    submissionService.getSubmission(selectedRow.id)
+      .then(value => { if (active) setSelectedDetail(mapTeacherSubmission(value)) })
+      .catch(() => { if (active) { setSelectedDetail(null); setDetailError('Không thể tải lượt nộp này.') } })
+    return () => { active = false }
+  }, [selectedRow?.id])
   function handleFolderKey(event) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
@@ -113,7 +128,8 @@ export function AssignmentDetailWorkspace({ detail, onRefresh }) {
       <nav className="breadcrumb teacher-breadcrumb" aria-label="Đường dẫn trang">
         <Link to={`/classes/${detail.classroom.id}`}>{detail.classroom.name}</Link>
         <span aria-hidden="true">/</span>
-        <span>Chi tiết bài kiểm tra</span>
+        {submissionId ? <><Link to={`/classes/${detail.classroom.id}/assignments/${detail.id}`}>{detail.title}</Link><span aria-hidden="true">/</span><span>Chi tiết lượt nộp</span></>
+          : <span>Chi tiết bài kiểm tra</span>}
       </nav>
 
       <section className="assignment-detail-hero teacher-assignment-hero" aria-labelledby="assignment-detail-title">
@@ -159,32 +175,28 @@ export function AssignmentDetailWorkspace({ detail, onRefresh }) {
         )}
       </section>
 
-      <div className="tk-detail-folders" role="tablist" aria-label="Hồ sơ bài kiểm tra">
-        <button id="assignment-review-tab" role="tab" aria-selected={section === 'review'} tabIndex={section === 'review' ? 0 : -1} onKeyDown={handleFolderKey} aria-controls="assignment-review-section" type="button" onClick={() => setSection('review')}>Duyệt bài</button>
+      {submissionId ? <section className="tk-attempt-detail">
+        <Link className="tk-record-link" to={`/classes/${detail.classroom.id}/assignments/${detail.id}`}>← Về danh sách lượt nộp</Link>
+        {detailError ? <p role="alert">{detailError}</p> : !selectedRow ? <p role="alert">Không tìm thấy lượt nộp trong bài kiểm tra này.</p>
+          : !selectedDetail || selectedDetail.id !== selectedRow.id ? <p role="status">Đang tải chi tiết lượt nộp…</p>
+            : <AssignmentSubmissionDetail detail={detail} submission={selectedSubmission} onRefresh={onRefresh} />}
+      </section> : <><div className="tk-detail-folders" role="tablist" aria-label="Hồ sơ bài kiểm tra">
+        <button id="assignment-review-tab" role="tab" aria-selected={section === 'review'} tabIndex={section === 'review' ? 0 : -1} onKeyDown={handleFolderKey} aria-controls="assignment-review-section" type="button" onClick={() => setSection('review')}>Lượt nộp ({detail.submissions.length})</button>
         <button id="assignment-references-tab" role="tab" aria-selected={section === 'references'} tabIndex={section === 'references' ? 0 : -1} onKeyDown={handleFolderKey} aria-controls="assignment-reference-section" type="button" onClick={() => setSection('references')}>Bài mẫu ({detail.references.length})</button>
       </div>
       <section id="assignment-reference-section" role="tabpanel" aria-labelledby="assignment-references-tab" hidden={section !== 'references'}>
         <ReferenceCard assignment={detail} onChanged={onRefresh} references={detail.references} />
       </section>
       <section id="assignment-review-section" role="tabpanel" aria-labelledby="assignment-review-tab" hidden={section !== 'review'}>
-        <div className="tk-detail-review-grid">
-          <section className="tk-submission-navigator" aria-labelledby="submissions-title">
-            <h2 id="submissions-title">Lượt nộp</h2>
-            <p>{detail.submissions.length} lượt trong dữ liệu đã tải. Chọn từng lần nộp để xem và nhận xét.</p>
-            <SubmissionList onSelect={setSelectedSubmissionId} selectedId={selectedSubmission?.id} submissions={displayedSubmissions} />
-          </section>
-          {selectedSubmission ? <>
-            <SubmissionEvidence submission={selectedSubmission} references={detail.references} />
-            <SubmissionReviewPanel key={selectedSubmission.id} assignmentId={detail.id} coverageThreshold={detail.coverageThreshold} reviewSession={reviewSession} onReviewed={onRefresh} submission={selectedSubmission} />
-          </> : <section className="tk-review-empty"><h2>Chưa có bài để duyệt</h2><p>Bằng chứng và hồ sơ nhận xét sẽ xuất hiện khi học sinh nộp bài.</p></section>}
-        </div>
+        <AssignmentSubmissionTable assignmentId={detail.id} classId={detail.classroom.id} submissions={detail.submissions} />
       </section>
+      </>}
     </div>
   )
 }
 
 function AssignmentDetailPage() {
-  const { assignmentId } = useParams()
+  const { assignmentId, submissionId } = useParams()
   const outletContext = useOutletContext()
   const classroom = outletContext?.classroom ?? null
   const [reloadToken, setReloadToken] = useState(0)
@@ -225,6 +237,27 @@ function AssignmentDetailPage() {
     return () => { isMounted = false }
   }, [assignmentId, classroom, reloadToken])
 
+  useEffect(() => {
+    if (state.status !== 'success' || state.assignmentId !== assignmentId) return undefined
+    let active = true
+    const timer = setInterval(async () => {
+      if (document.visibilityState === 'hidden') return
+      try {
+        const [rows, assignment] = await Promise.all([
+          submissionService.listSubmissions(assignmentId),
+          assignmentService.getAssignment(assignmentId),
+        ])
+        if (active) setState(current => current.assignmentId === assignmentId && current.detail
+          ? { ...current, detail: { ...current.detail,
+            referenceAiJob: assignment.reference_ai_job ?? null,
+            submissions: (rows ?? []).map(mapTeacherSubmission),
+          } }
+          : current)
+      } catch { /* The current list remains usable; the next poll retries. */ }
+    }, 10000)
+    return () => { active = false; clearInterval(timer) }
+  }, [assignmentId, state.status, state.assignmentId])
+
   if (state.assignmentId === assignmentId && state.status === 'error') return <AssignmentDetailError message={state.message} />
 
   if (state.assignmentId !== assignmentId || state.status === 'loading' || !state.detail) {
@@ -245,8 +278,9 @@ function AssignmentDetailPage() {
       <div className="page-container">
         {state.refreshError && <div className="tk-detail-refresh-error" role="alert"><p>Không thể làm mới dữ liệu: {state.refreshError}. Các nhận xét đang nhập vẫn được giữ trong phiên hiện tại.</p><button type="button" onClick={() => setReloadToken(current => current + 1)}>Thử làm mới lại</button></div>}
         <AssignmentDetailWorkspace
-          key={state.detail.id}
+          key={`${state.detail.id}:${submissionId ?? 'list'}`}
           detail={state.detail}
+          submissionId={submissionId}
           onRefresh={() => setReloadToken((current) => current + 1)}
         />
       </div>

@@ -51,3 +51,17 @@ test('uses a safe filename when a submission has no file record', () => {
     'Bài nộp',
   )
 })
+
+test('published AI result is visible without a teacher review', () => {
+  const result = mapStudentSubmission({
+    id: 'submission-3', status: 'SUBMITTED',
+    published_result: {
+      source: 'AI', coverage_score: 72, final_status: 'COMPLETED',
+      feedback: 'Đã đối chiếu.', note: 'Nên xem lại một trang.', is_updating: true,
+    },
+  })
+  assert.deepEqual(result.result, {
+    finalStatus: 'completed', feedback: 'Đã đối chiếu.',
+    coverageScore: 72, source: 'AI', note: 'Nên xem lại một trang.', isUpdating: true,
+  })
+})

@@ -10,7 +10,9 @@ export function createAiEvaluationStreamRouter({ aiEvaluationService, authentica
   const router = Router()
   const running = new Set()
   router.post('/submissions/:submissionId/ai-evaluation/stream',
-    authenticate, requireRole('TEACHER'), validate(aiEvaluationParamsSchema),
+    authenticate,
+    requireRole('TEACHER'),
+    validate(aiEvaluationParamsSchema),
     async (request, response, next) => {
       const { submissionId } = request.validated.params
       let acquired = false

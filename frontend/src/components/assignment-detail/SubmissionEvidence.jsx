@@ -13,10 +13,17 @@ function EvidenceImage({ url, fileName, source }) {
 
 export default function SubmissionEvidence({ submission, references }) {
   const [referenceId, setReferenceId] = useState(references[0]?.id ?? '')
+  const [pageIndex, setPageIndex] = useState(0)
+  const pages = submission.files?.length ? submission.files : [{ signed_url: submission.fileUrl, original_filename: submission.fileName }]
+  const page = pages[Math.min(pageIndex, pages.length - 1)]
   const reference = references.find(row => row.id === referenceId) ?? references[0]
   return <section className="tk-evidence" aria-labelledby="evidence-title">
     <header><h2 id="evidence-title">Bằng chứng đối chiếu</h2><p>Ảnh gốc không thay đổi nội dung. Chỉ tải ảnh của lượt đang xem và bài mẫu đang chọn.</p></header>
-    <EvidenceImage key={submission.fileUrl ?? submission.id} url={submission.fileUrl} fileName={submission.fileName} source="Bài học sinh" />
+    {pages.length > 1 && <><label htmlFor="evidence-page">Trang bài nộp</label>
+      <select id="evidence-page" value={Math.min(pageIndex, pages.length - 1)} onChange={event => setPageIndex(Number(event.target.value))}>
+        {pages.map((file, index) => <option value={index} key={file.id ?? index}>Trang {index + 1}: {file.original_filename}</option>)}
+      </select></>}
+    <EvidenceImage key={page?.signed_url ?? submission.id} url={page?.signed_url} fileName={page?.original_filename ?? submission.fileName} source="Bài học sinh" />
     {references.length > 0 ? <>
       <label htmlFor="evidence-reference">Bài mẫu đối chiếu</label>
       <select id="evidence-reference" value={reference?.id ?? ''} onChange={event => setReferenceId(event.target.value)}>

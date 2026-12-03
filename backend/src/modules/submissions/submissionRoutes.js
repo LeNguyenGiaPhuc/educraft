@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { requireRole } from '../../middleware/authorize.js'
 import { validate } from '../../middleware/validate.js'
 import {
+  correctResultSchema,
   finalizeSubmissionSchema,
   submissionDetailParamsSchema,
   submissionParamsSchema,
@@ -39,6 +40,13 @@ export function createSubmissionRouter({ controller, authenticate, imageUpload }
     requireRole('STUDENT', 'TEACHER'),
     validate(submissionDetailParamsSchema),
     controller.get,
+  )
+  router.patch(
+    '/submissions/:submissionId/result',
+    authenticate,
+    requireRole('TEACHER'),
+    validate(correctResultSchema),
+    (request, response) => controller.correctResult(request, response),
   )
   router.patch(
     '/submissions/:submissionId/review',

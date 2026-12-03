@@ -1,8 +1,32 @@
 import { mapStudentSubmission, mapStudentSubmissions } from '../services/studentSubmissionAdapter.js'
 
-/** One mounted assignment session. No persistence, polling, or automatic retry. */
-export function createStudentSubmissionSession(assignmentId, service) {
+async function pageKey(file, index) {
+  if (typeof file.arrayBuffer !== 'function' || !crypto.subtle) return crypto.randomUUID()
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const label = new TextEncoder().encode(`${index}:${file.name}:${file.size}:${file.lastModified}:`)
+  const input = new Uint8Array(label.length + bytes.length)
+  input.set(label)
+  input.set(bytes, label.length)
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', input))
+  hash[6] = (hash[6] & 0x0f) | 0x80
+  hash[8] = (hash[8] & 0x3f) | 0x80
+  const value = [...hash.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`
+}
+
+/** One mounted assignment session. The server owns upload progress across remounts. */
+export function createStudentSubmissionSession(assignmentId, service, { storage } = {}) {
   let active = true, generation = 0, pending = false
+  let uploadId = null
+  const storageKey = `educraft-upload:${assignmentId}`
+  let savedStorage = storage
+  if (savedStorage === undefined) {
+    try { savedStorage = globalThis.sessionStorage } catch { savedStorage = null }
+  }
+  const readUploadId = () => { try { return savedStorage?.getItem(storageKey) ?? null } catch { return null } }
+  const saveUploadId = id => { try { savedStorage?.setItem(storageKey, id) } catch { /* The server still owns this session. */ } }
+  const clearUploadId = () => { try { savedStorage?.removeItem(storageKey) } catch { /* Ignore unavailable browser storage. */ } }
+  const fileKeys = new WeakMap()
   let snapshot = { history: { status: 'loading', data: [] }, submit: { status: 'idle' } }
   const confirmed = new Map()
   const listeners = new Set()
@@ -28,15 +52,58 @@ export function createStudentSubmissionSession(assignmentId, service) {
         if (active && token === generation) publish({ ...snapshot, history: { status: 'error', data: merge(snapshot.history.data), message: error.message ?? 'Không thể tải lịch sử nộp bài.' } })
       }
     },
-    async submit({ file, fileName }) {
+    async submit({ file, fileName, files }) {
       if (!active || pending) return false
       pending = true
       const token = generation
       publish({ ...snapshot, submit: { status: 'loading' } })
       try {
-        const result = await service.createSubmission(assignmentId, file, fileName)
+        let result
+        if (Array.isArray(files)) {
+          if (!uploadId) uploadId = readUploadId()
+          if (uploadId) {
+            try {
+              const previous = await service.getUpload(uploadId)
+              if (previous.status === 'COMPLETED' && previous.submission_id) {
+                result = await service.getSubmission(previous.submission_id)
+              } else if (previous.status !== 'OPEN') {
+                uploadId = null
+                clearUploadId()
+              }
+            } catch (error) {
+              if (error?.code !== 'UPLOAD_NOT_FOUND' && error?.code !== 'UPLOAD_EXPIRED') throw error
+              uploadId = null
+              clearUploadId()
+            }
+          }
+          if (!result && !uploadId) {
+            const upload = await service.startUpload(assignmentId)
+            uploadId = upload.id
+            saveUploadId(uploadId)
+          }
+          if (!result) {
+            const uploaded = []
+            for (const [index, page] of files.entries()) {
+              let key = fileKeys.get(page)
+              if (!key) {
+                key = await pageKey(page, index)
+                fileKeys.set(page, key)
+              }
+              uploaded.push(await service.uploadPage(uploadId, page, key))
+              if (active && token === generation) {
+                publish({ ...snapshot, submit: {
+                  status: 'loading', uploadedCount: uploaded.length, totalCount: files.length,
+                } })
+              }
+            }
+            result = await service.completeUpload(uploadId, uploaded.map(page => page.id))
+          }
+        } else {
+          result = await service.createSubmission(assignmentId, file, fileName)
+        }
         if (!active || token !== generation) return false
         if (!belongsHere(result)) throw new Error('Không thể xác minh bài nộp vừa gửi. Vui lòng kiểm tra lại trước khi thử lại.')
+        if (Array.isArray(files)) { uploadId = null; clearUploadId() }
         const saved = mapStudentSubmission(result)
         confirmed.set(saved.id, saved)
         publish({ history: { ...snapshot.history, data: merge(snapshot.history.data) }, submit: { status: 'success', data: { ...saved, fileName } } })

@@ -22,6 +22,7 @@ function getSubmissionFile(submission) {
 export function mapStudentSubmission(submission = {}) {
   const file = getSubmissionFile(submission)
   const teacherResult = submission.teacher_result
+  const published = submission.published_result
 
   return {
     id: submission.id,
@@ -30,7 +31,15 @@ export function mapStudentSubmission(submission = {}) {
     fileSizeBytes: file?.size_bytes ?? 0,
     submittedAt: submission.submitted_at ?? submission.created_at ?? null,
     status: STATUS_MAP[submission.status] ?? 'submitted',
-    result: teacherResult
+    ...(submission.ai_job ? { aiJob: submission.ai_job } : {}),
+    result: published ? {
+      finalStatus: normalizeFinalStatus(published.final_status),
+      feedback: published.feedback ?? '',
+      coverageScore: published.coverage_score,
+      source: published.source,
+      note: published.note ?? '',
+      isUpdating: published.is_updating === true,
+    } : teacherResult
       ? {
           finalStatus: normalizeFinalStatus(teacherResult.final_status),
           feedback: teacherResult.feedback ?? '',

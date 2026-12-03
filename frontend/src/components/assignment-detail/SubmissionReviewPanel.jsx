@@ -9,8 +9,15 @@ import { finalStatusLabel, formatSubmissionDate } from './assignmentDetailView.j
 import { createReviewSession } from './reviewSession.js'
 import { animateTeacherDossier } from '../teacher/teacherMotion.js'
 import '../../styles/teacher-review-workspace.css'
+import PublishedResultPanel from './PublishedResultPanel.jsx'
 
-export default function SubmissionReviewPanel({ submission, onReviewed, assignmentId, coverageThreshold, reviewSession }) {
+export default function SubmissionReviewPanel(props) {
+  return props.backgroundMode
+    ? <PublishedResultPanel submission={props.submission} onReviewed={props.onReviewed} />
+    : <LegacyReviewPanel {...props} />
+}
+
+function LegacyReviewPanel({ submission, onReviewed, assignmentId, coverageThreshold, reviewSession }) {
   const [ownSession] = useState(() => createReviewSession(assignmentId))
   const session = reviewSession ?? ownSession
   session.ensure(submission)
