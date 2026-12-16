@@ -1,5 +1,5 @@
 export const DEFAULT_API_BASE_URL =
-  import.meta.env?.VITE_API_BASE_URL || 'http://localhost:3000'
+  import.meta.env?.VITE_API_BASE_URL || (import.meta.env?.PROD ? '' : 'http://localhost:3000')
 
 export class ApiError extends Error {
   constructor({ status = 0, code = 'API_ERROR', message = 'Yêu cầu không thành công.', fields, cause }) {
