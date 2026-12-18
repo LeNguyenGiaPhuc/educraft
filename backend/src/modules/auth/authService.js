@@ -23,6 +23,12 @@ export function createAuthService({
     if (!result.data) {
       throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Tài khoản không ở trạng thái hoạt động.')
     }
+    if (result.data.status === 'PENDING') {
+      throw new AppError(403, 'ACCOUNT_PENDING', 'Tài khoản đang chờ kích hoạt.')
+    }
+    if (result.data.status === 'LOCKED') {
+      throw new AppError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa.')
+    }
     if (result.data.status !== 'ACTIVE') {
       throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Tài khoản chưa hoạt động.')
     }

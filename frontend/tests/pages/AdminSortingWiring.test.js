@@ -9,7 +9,7 @@ test('account page filters, sorts, then paginates and resets the page through it
   assert.match(accountsPage, /const \[sortOrder, setSortOrder\] = useState\('default'\)/)
   assert.match(
     accountsPage,
-    /filteredAccounts = filterAdminAccounts[\s\S]*sortedAccounts = sortAdminAccounts\(filteredAccounts, sortOrder\)[\s\S]*useRegistryPage\([\s\S]*sortedAccounts,[\s\S]*JSON\.stringify\(\[query, role, classId, sortOrder\]\)/,
+    /filteredAccounts = filterAdminAccounts[\s\S]*sortedAccounts = sortAdminAccounts\(filteredAccounts, sortOrder\)[\s\S]*useRegistryPage\([\s\S]*sortedAccounts,[\s\S]*JSON\.stringify\(\[query, role, classId, status, sortOrder\]\)/,
   )
   assert.match(accountsPage, /useEffect\(\(\) => \{ void loadData\(\) \}, \[loadData\]\)/)
   assert.match(accountsPage, /aria-label="Sắp xếp tài khoản"/)

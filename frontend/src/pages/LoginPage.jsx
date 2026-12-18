@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import LandingShowcase from '../components/landing/LandingShowcase.jsx'
+import FormField from '../components/kinetic/FormField.jsx'
 import { useAuth } from '../contexts/useAuth.js'
 import { authService, getRoleHome, ROLES } from '../services/authService.js'
 
@@ -28,6 +29,15 @@ const demoAccounts = import.meta.env?.DEV
     ].filter((account) => account.email && account.password)
   : []
 
+function validateLoginFields(form) {
+  const errors = {}
+  const email = String(form.email ?? '').trim()
+  if (!email) errors.email = 'Email không được để trống.'
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Email không hợp lệ.'
+  if (!form.password) errors.password = 'Nhập mật khẩu.'
+  return errors
+}
+
 function LoginPage() {
   const { user, login } = useAuth()
   const location = useLocation()
@@ -44,6 +54,8 @@ function LoginPage() {
       }
     : { tone: 'idle', message: '' })
   const [showPassword, setShowPassword] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [touched, setTouched] = useState({})
   const [isLoginOpen, setIsLoginOpen] = useState(oauthFailed)
   const dialogRef = useRef(null)
   const loginOpenButtonRef = useRef(null)
@@ -87,17 +99,32 @@ function LoginPage() {
   }
 
   function updateField(field, value) {
-    setForm((current) => ({ ...current, [field]: value }))
+    const next = { ...form, [field]: value }
+    setForm(next)
+    if (touched[field]) setFieldErrors(current => ({ ...current, [field]: validateLoginFields(next)[field] }))
     setStatus({ tone: 'idle', message: '' })
+  }
+
+  function blurField(field) {
+    setTouched(current => ({ ...current, [field]: true }))
+    setFieldErrors(current => ({ ...current, [field]: validateLoginFields(form)[field] }))
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const errors = validateLoginFields(form)
+    setTouched({ email: true, password: true })
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) {
+      setStatus({ tone: 'idle', message: '' })
+      return
+    }
     setStatus({ tone: 'loading', message: 'Đang đăng nhập...' })
 
     const result = await login(form.email, form.password)
 
     if (result.status === 'error') {
+      if (result.fields) setFieldErrors(result.fields)
       setStatus({ tone: 'error', message: result.message })
       return
     }
@@ -111,6 +138,8 @@ function LoginPage() {
   function applyDemoAccount(account) {
     setForm({ email: account.email, password: account.password })
     setShowPassword(false)
+    setFieldErrors({})
+    setTouched({})
     setStatus({ tone: 'idle', message: '' })
   }
 
@@ -192,15 +221,17 @@ function LoginPage() {
           </a>
           <div className="login-method-divider" aria-hidden="true">hoặc dùng email</div>
           <div className="form-field">
-            <label htmlFor="login-email">Email</label>
+            <FormField label="Email" error={fieldErrors.email}>
             <input
               autoComplete="username"
               aria-describedby={status.tone === 'error' ? 'login-result' : undefined}
               id="login-email"
+              onBlur={() => blurField('email')}
               onChange={(event) => updateField('email', event.target.value)}
               type="email"
               value={form.email}
             />
+            </FormField>
           </div>
           <div className="form-field">
             <label htmlFor="login-password">Mật khẩu</label>
@@ -209,6 +240,8 @@ function LoginPage() {
                 autoComplete="current-password"
                 aria-describedby={status.tone === 'error' ? 'login-result' : undefined}
                 id="login-password"
+                aria-invalid={Boolean(fieldErrors.password)}
+                onBlur={() => blurField('password')}
                 onChange={(event) => updateField('password', event.target.value)}
                 type={showPassword ? 'text' : 'password'}
                 value={form.password}
@@ -228,6 +261,7 @@ function LoginPage() {
                 </svg>
               </button>
             </div>
+            {fieldErrors.password && <small className="field-error" id="login-password-error">{fieldErrors.password}</small>}
           </div>
 
           {status.message && (

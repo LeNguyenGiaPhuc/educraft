@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { AppError } from '../src/common/errors.js'
 import { createAccountService } from '../src/modules/accounts/accountService.js'
+import { createAccountSchema, updateAccountSchema } from '../src/modules/accounts/accountValidators.js'
 import { createClassService } from '../src/modules/classes/classService.js'
 
 const adminId = '11111111-1111-4111-8111-111111111111'
@@ -55,6 +56,32 @@ function adminAuth(supabase) {
     supabase,
   }
 }
+
+test('account creation and update reject whitespace inside usernames', () => {
+  const valid = { username: 'qa_test', full_name: 'QA Test', email: 'qa@example.com', password: 'Test123!', role: 'STUDENT' }
+  assert.equal(createAccountSchema.body.safeParse(valid).success, true)
+  for (const username of ['qa test space', 'qa\ttest', '   ']) {
+    assert.equal(createAccountSchema.body.safeParse({ ...valid, username }).success, false)
+    assert.equal(updateAccountSchema.body.safeParse({ username }).success, false)
+  }
+})
+
+test('duplicate username reports the username conflict and rolls back the Auth user', async () => {
+  const userClient = createClient({ plans: { profiles: [{ data: [], error: null }] } })
+  const deleted = []
+  const adminClient = createClient({
+    plans: { profiles: [{ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "profiles_username_unique"' } }] },
+    authAdmin: {
+      async createUser() { return { data: { user: { id: teacherId } }, error: null } },
+      async deleteUser(id) { deleted.push(id); return { error: null } },
+    },
+  })
+  const service = createAccountService({ adminClient })
+  await assert.rejects(service.createAccount(adminAuth(userClient), {
+    username: 'admin01', email: 'new@example.com', full_name: 'Test User', password: 'Test123!', role: 'STUDENT',
+  }), error => error.code === 'ACCOUNT_USERNAME_CONFLICT' && Boolean(error.fields.username))
+  assert.deepEqual(deleted, [teacherId])
+})
 
 test('creates an Auth user before inserting its profile with the returned id', async () => {
   const userClient = createClient({

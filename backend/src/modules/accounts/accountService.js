@@ -189,8 +189,18 @@ export function createAccountService({ adminClient } = {}) {
   }
 
   function mapProfileError(error) {
-    if (error?.code === '23505' || error?.message?.includes('profiles_email_unique')) {
-      return new AppError(409, 'ACCOUNT_EMAIL_CONFLICT', 'Email đã được sử dụng.')
+    const constraint = `${error?.constraint ?? ''} ${error?.message ?? ''} ${error?.details ?? ''}`.toLowerCase()
+    if (error?.code === '23505' || constraint.includes('profiles_') && constraint.includes('unique')) {
+      if (constraint.includes('username')) {
+        return new AppError(409, 'ACCOUNT_USERNAME_CONFLICT', 'Tên tài khoản đã được sử dụng.', { username: 'Tên tài khoản đã được sử dụng.' })
+      }
+      if (constraint.includes('student_code')) {
+        return new AppError(409, 'ACCOUNT_STUDENT_CODE_CONFLICT', 'Mã học sinh đã được sử dụng.', { student_code: 'Mã học sinh đã được sử dụng.' })
+      }
+      if (constraint.includes('email')) {
+        return new AppError(409, 'ACCOUNT_EMAIL_CONFLICT', 'Email đã được sử dụng.', { email: 'Email đã được sử dụng.' })
+      }
+      return new AppError(409, 'ACCOUNT_CONFLICT', 'Thông tin tài khoản đã được sử dụng.')
     }
     return error
   }

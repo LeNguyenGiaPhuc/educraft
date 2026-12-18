@@ -42,6 +42,7 @@ export function AuthProvider({ children }) {
       return {
         status: 'error',
         message: error.message ?? 'Đăng nhập không thành công.',
+        fields: error.fields,
       }
     }
   }

@@ -108,7 +108,7 @@ test('login revokes the new session when the profile is locked', async () => {
 
   await assert.rejects(
     context.service.login({ email: 'teacher@educraft.test', password: 'teacher123' }),
-    (error) => error.code === 'ACCOUNT_NOT_ACTIVE',
+    (error) => error.code === 'ACCOUNT_LOCKED',
   )
   assert.deepEqual(context.revoked, [['access-token', 'local']])
 })
@@ -151,10 +151,10 @@ test('Google callback uses the Auth UUID and returns role only from the active p
   assert.equal(context.oauthCalls.at(-1).code, 'oauth-code')
 })
 
-for (const [name, profileResult] of [
-  ['missing', { data: null, error: { code: 'PGRST116' } }],
-  ['PENDING', { data: { id: 'user-1', role: 'STUDENT', status: 'PENDING' }, error: null }],
-  ['LOCKED', { data: { id: 'user-1', role: 'ADMIN', status: 'LOCKED' }, error: null }],
+for (const [name, profileResult, code] of [
+  ['missing', { data: null, error: { code: 'PGRST116' } }, 'ACCOUNT_NOT_ACTIVE'],
+  ['PENDING', { data: { id: 'user-1', role: 'STUDENT', status: 'PENDING' }, error: null }, 'ACCOUNT_PENDING'],
+  ['LOCKED', { data: { id: 'user-1', role: 'ADMIN', status: 'LOCKED' }, error: null }, 'ACCOUNT_LOCKED'],
 ]) {
   test(`Google callback rejects a ${name} EduCraft profile and revokes its session`, async () => {
     const context = buildService(profileResult)
@@ -162,7 +162,7 @@ for (const [name, profileResult] of [
 
     await assert.rejects(
       context.service.completeGoogleLogin('oauth-code', start.state),
-      (error) => error.code === 'ACCOUNT_NOT_ACTIVE',
+      (error) => error.code === code,
     )
     assert.deepEqual(context.revoked, [['access-token', 'local']])
   })

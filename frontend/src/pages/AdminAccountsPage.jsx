@@ -24,6 +24,23 @@ function normalizeClass(item) {
   }
 }
 
+function validateAccountFields(form, editing = false) {
+  const errors = {}
+  const email = String(form.email ?? '').trim()
+  const username = String(form.username ?? '').trim()
+  const name = String(form.name ?? '').trim()
+  if (!email) errors.email = 'Email không được để trống.'
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Email không hợp lệ.'
+  if (!username) errors.username = 'Tên đăng nhập không được để trống.'
+  else if (username.length > 50) errors.username = 'Tên đăng nhập quá dài.'
+  else if (/\s/u.test(username)) errors.username = 'Tên đăng nhập không được chứa khoảng trắng.'
+  if (!name) errors.name = 'Họ tên không được để trống.'
+  else if (name.length > 120) errors.name = 'Họ tên quá dài.'
+  const passwordError = validateAccountPassword(form.password, { required: !editing })
+  if (passwordError) errors.password = passwordError
+  return errors
+}
+
 async function fetchAccountPageData() {
   const [accountRows, classRows, me] = await Promise.all([
     adminAccountService.listAccounts(),
@@ -48,12 +65,9 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    setErrors({})
-
-    const passwordError = validateAccountPassword(form.password, { required: !initialForm?.id })
-    if (passwordError) {
-      setErrors({ password: passwordError })
-      setSubmitting(false)
+    const validationErrors = validateAccountFields(form, Boolean(initialForm?.id))
+    setErrors(validationErrors)
+    if (Object.keys(validationErrors).length) {
       return
     }
 
@@ -173,6 +187,7 @@ function AdminAccountsPage() {
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('all')
   const [classId, setClassId] = useState('all')
+  const [status, setStatus] = useState('all')
   const [sortOrder, setSortOrder] = useState('default')
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [editingAccount, setEditingAccount] = useState(null)
@@ -192,13 +207,13 @@ function AdminAccountsPage() {
   }, [scope])
   useEffect(() => { void loadData() }, [loadData])
 
-  const filteredAccounts = filterAdminAccounts(accounts, { query, role, classId })
+  const filteredAccounts = filterAdminAccounts(accounts, { query, role, classId, status })
   const sortedAccounts = sortAdminAccounts(filteredAccounts, sortOrder)
 
   const page = useRegistryPage(
     sortedAccounts,
     25,
-    JSON.stringify([query, role, classId, sortOrder]),
+    JSON.stringify([query, role, classId, status, sortOrder]),
   )
 
   function openCreate() {
@@ -269,7 +284,7 @@ function AdminAccountsPage() {
         <div className="admin-filter-row">
           <label className="search-box">
             <span>Tìm kiếm</span>
-            <input value={query} placeholder="Tìm kiếm theo tên tài khoản hoặc họ tên..." onChange={(event) => setQuery(event.target.value)} />
+            <input value={query} placeholder="Tìm theo tên tài khoản, họ tên hoặc email..." onChange={(event) => setQuery(event.target.value)} />
           </label>
 
           <label className="search-box">
@@ -287,6 +302,15 @@ function AdminAccountsPage() {
             <select value={classId} onChange={(event) => setClassId(event.target.value)}>
               <option value="all">Tất cả lớp</option>
               {classes.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.code}</option>)}
+            </select>
+          </label>
+          <label className="search-box">
+            <span>Trạng thái</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ kích hoạt</option>
+              <option value="active">Hoạt động</option>
+              <option value="locked">Bị khóa</option>
             </select>
           </label>
         </div>
