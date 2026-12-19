@@ -10,6 +10,7 @@ const session = {
 }
 
 function buildService(profileResult, {
+  hiddenStatus = null,
   oauthExchangeResult = {
     data: {
       user: { id: 'user-1', user_metadata: { role: 'ADMIN' } },
@@ -35,6 +36,14 @@ function buildService(profileResult, {
     },
   }
   const adminClient = {
+    from(table) {
+      assert.equal(table, 'profiles')
+      return {
+        select(column) { assert.equal(column, 'status'); return this },
+        eq(column, id) { assert.equal(column, 'id'); assert.equal(id, 'user-1'); return this },
+        async maybeSingle() { return { data: hiddenStatus ? { status: hiddenStatus } : null, error: null } },
+      }
+    },
     auth: {
       admin: {
         async signOut(...args) {
@@ -193,3 +202,18 @@ test('Google callback maps provider exchange failure without reading a profile',
   assert.deepEqual(context.selectedIds, [])
   assert.deepEqual(context.revoked, [])
 })
+
+for (const [status, code] of [
+  ['PENDING', 'ACCOUNT_PENDING'],
+  ['LOCKED', 'ACCOUNT_LOCKED'],
+  [null, 'ACCOUNT_NOT_ACTIVE'],
+]) {
+  test(`login handles RLS-hidden profile with status ${status ?? 'missing'}`, async () => {
+    const context = buildService({ data: null, error: { code: 'PGRST116' } }, { hiddenStatus: status })
+    await assert.rejects(
+      context.service.login({ email: 'qa@educraft.test', password: 'test-password' }),
+      error => error.code === code,
+    )
+    assert.deepEqual(context.revoked, [['access-token', 'local']])
+  })
+}

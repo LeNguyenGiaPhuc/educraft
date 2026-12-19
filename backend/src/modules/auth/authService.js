@@ -17,6 +17,18 @@ export function createAuthService({
       .single()
 
     if (result.error?.code === 'PGRST116') {
+      // RLS hides inactive profiles. The user ID comes from the verified Auth session.
+      const statusResult = await adminClient.from('profiles')
+        .select('status')
+        .eq('id', userId)
+        .maybeSingle()
+      if (statusResult.error) throw statusResult.error
+      if (statusResult.data?.status === 'PENDING') {
+        throw new AppError(403, 'ACCOUNT_PENDING', 'Tài khoản đang chờ kích hoạt.')
+      }
+      if (statusResult.data?.status === 'LOCKED') {
+        throw new AppError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa.')
+      }
       throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Tài khoản không ở trạng thái hoạt động.')
     }
     if (result.error) throw result.error
