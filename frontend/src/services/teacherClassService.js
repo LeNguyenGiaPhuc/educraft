@@ -8,7 +8,9 @@ function mapTeacherStudent(student = {}) {
     name: student.full_name ?? student.username ?? student.email ?? 'Chưa có tên',
     number: student.student_number ?? null,
     status: student.status ?? null,
-    latestSubmission: 'Chưa có dữ liệu',
+    latestSubmission: student.latest_submission_at
+      ? `${student.latest_submission_title ?? 'Bài nộp'} · ${new Date(student.latest_submission_at).toLocaleString('vi-VN')}`
+      : 'Chưa có dữ liệu',
   }
 }
 

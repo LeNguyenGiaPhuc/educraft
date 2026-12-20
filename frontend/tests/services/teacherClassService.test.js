@@ -36,6 +36,8 @@ function fakeApi() {
                 full_name: 'Nguyễn Văn A',
                 student_number: '01',
                 status: 'ACTIVE',
+                latest_submission_at: '2026-09-16T00:00:00.000Z',
+                latest_submission_title: 'Bài kiểm tra 1',
               }],
             }
       },
@@ -78,7 +80,7 @@ test('loads and maps teacher class list and detail responses', async () => {
       name: 'Nguyễn Văn A',
       number: '01',
       status: 'ACTIVE',
-      latestSubmission: 'Chưa có dữ liệu',
+      latestSubmission: `Bài kiểm tra 1 · ${new Date('2026-09-16T00:00:00.000Z').toLocaleString('vi-VN')}`,
     }],
   })
 })

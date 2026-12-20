@@ -146,10 +146,26 @@ function validateRosterRows(rows = []) {
 
     seenNumbers.add(numberKey)
     seenEmails.add(email)
-    normalizedRows.push({ studentNumber, name, email })
+    normalizedRows.push({ studentNumber, name, email, rowNumber })
   })
 
   return { rows: normalizedRows, errors }
+}
+
+export function planRosterImport(rows, students = []) {
+  const memberEmails = new Set(students.map((student) => String(student.email ?? '').trim().toLowerCase()))
+  const usedNumbers = new Set(students.map((student) => String(student.student_number)))
+  const errors = []
+  const entries = rows.map((row) => {
+    const kind = memberEmails.has(row.email)
+      ? 'skip'
+      : usedNumbers.has(row.studentNumber) ? 'conflict' : 'ready'
+    if (kind === 'conflict') {
+      errors.push({ rowNumber: row.rowNumber, message: 'Số thứ tự học sinh đã tồn tại trong lớp.' })
+    }
+    return { email: row.email, kind }
+  })
+  return { entries, errors }
 }
 
 export async function readStudentExcel(file) {

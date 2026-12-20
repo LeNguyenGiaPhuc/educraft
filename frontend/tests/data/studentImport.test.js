@@ -60,7 +60,7 @@ test('requires STT, name, and email for the class roster format', async () => {
   ])
 
   assert.deepEqual(result.rows, [
-    { studentNumber: '1', name: 'Nguyễn An Bình', email: 'binh@example.com' },
+    { studentNumber: '1', name: 'Nguyễn An Bình', email: 'binh@example.com', rowNumber: 2 },
   ])
   assert.deepEqual(result.errors, [
     { rowNumber: 3, message: 'Email là bắt buộc.' },
@@ -77,10 +77,23 @@ test('rejects duplicate roster emails and STT values', async () => {
   ])
 
   assert.deepEqual(result.rows, [
-    { studentNumber: '01', name: 'Nguyễn An Bình', email: 'binh@example.com' },
+    { studentNumber: '01', name: 'Nguyễn An Bình', email: 'binh@example.com', rowNumber: 2 },
   ])
   assert.deepEqual(result.errors, [
     { rowNumber: 3, message: 'STT 1 bị trùng trong file.' },
     { rowNumber: 3, message: 'Email binh@example.com bị trùng trong file.' },
+  ])
+})
+
+test('preview skips existing members and identifies the actual STT conflict row', async () => {
+  const { planRosterImport } = await import('../../src/data/studentImport.js')
+  const result = planRosterImport([
+    { studentNumber: '9', email: 'already@example.com', rowNumber: 2 },
+    { studentNumber: '1', email: 'new@example.com', rowNumber: 3 },
+  ], [{ email: 'already@example.com', student_number: '1' }])
+
+  assert.deepEqual(result.entries.map((entry) => entry.kind), ['skip', 'conflict'])
+  assert.deepEqual(result.errors, [
+    { rowNumber: 3, message: 'Số thứ tự học sinh đã tồn tại trong lớp.' },
   ])
 })

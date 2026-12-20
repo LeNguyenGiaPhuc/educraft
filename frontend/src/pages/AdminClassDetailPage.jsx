@@ -183,7 +183,7 @@ function ClassRegistryDossier({ classId }) {
   }
 
   async function handleRemoveStudent(student) {
-    const confirmed = window.confirm(`Xóa ${student.name} khỏi lớp ${classroom.id}?`)
+    const confirmed = window.confirm(`Xóa ${student.name} khỏi lớp ${classroom.code}?`)
 
     if (!confirmed) {
       return
@@ -283,6 +283,7 @@ function ClassRegistryDossier({ classId }) {
         >
           <StudentImportPanel
             classId={classId}
+            students={students}
             onCancel={() => setShowImportPanel(false)}
             onImported={handleImported}
           />
@@ -300,7 +301,7 @@ function ClassRegistryDossier({ classId }) {
           onCancel={() => setShowEditForm(false)}
           onSaved={(savedClass) => {
             setShowEditForm(false)
-            setNotice(`Đã cập nhật lớp ${savedClass.id}.`)
+            setNotice(`Đã cập nhật lớp ${savedClass.code}.`)
             loadData()
           }}
         />

@@ -71,6 +71,7 @@ export const importStudentsSchema = {
       studentNumber: z.string().trim().min(1, 'Số thứ tự học sinh không được để trống.').max(20, 'Số thứ tự học sinh quá dài.'),
       name: z.string().trim().min(1, 'Họ tên không được để trống.').max(120, 'Họ tên quá dài.'),
       email: z.string().trim().toLowerCase().email('Email không hợp lệ.'),
+      rowNumber: z.number().int().min(2).optional(),
     }).strict())
       .min(1, 'Cần ít nhất một học sinh để import.')
       .max(MAX_IMPORT_STUDENTS, `Mỗi lần chỉ được import tối đa ${MAX_IMPORT_STUDENTS} học sinh.`),
