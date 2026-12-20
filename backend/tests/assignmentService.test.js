@@ -322,7 +322,7 @@ test('RLS-hidden classes and assignments use not-found errors', async () => {
   )
 })
 
-test('creating or retaining OPEN status at the deadline is rejected', async () => {
+test('creating OPEN at the deadline is rejected while renaming an expired OPEN assignment is allowed', async () => {
   const deadline = Date.parse(pastDueAt)
   const service = createAssignmentService({ now: () => deadline })
   const createSupabase = createQueuedSupabase([assignedClass()])
@@ -340,11 +340,10 @@ test('creating or retaining OPEN status at the deadline is rejected', async () =
   const updateSupabase = createQueuedSupabase([
     { data: { ...assignment, due_at: pastDueAt }, error: null },
     assignedClass(),
+    { data: { ...assignment, title: 'Tên mới', due_at: pastDueAt }, error: null },
   ])
-  await assert.rejects(
-    service.updateAssignment(teacherAuth(updateSupabase), assignmentId, { title: 'Tên mới' }),
-    (error) => error.status === 422 && error.code === 'ASSIGNMENT_DEADLINE_REACHED',
-  )
+  const updated = await service.updateAssignment(teacherAuth(updateSupabase), assignmentId, { title: 'Tên mới' })
+  assert.equal(updated.title, 'Tên mới')
 })
 
 test('database failures are propagated for the shared error handler', async () => {

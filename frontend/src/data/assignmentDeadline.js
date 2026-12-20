@@ -17,7 +17,7 @@ const teacherDeadlineInputFormatter = new Intl.DateTimeFormat('en-CA', {
 function parseCanonicalDeadline(value) {
   if (typeof value !== 'string') return NaN
 
-  const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.exec(value)
+  const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?(Z|[+-]\d{2}(?::\d{2})?)$/.exec(value)
   if (!parts || Number(parts[2]) > 23) return NaN
 
   const date = new Date(`${parts[1]}T00:00:00Z`)
@@ -25,7 +25,9 @@ function parseCanonicalDeadline(value) {
     return NaN
   }
 
-  return Date.parse(value)
+  const normalized = value.replace(/\.\d{4,6}(?=Z|[+-])/, match => match.slice(0, 4))
+    .replace(/([+-]\d{2})$/, '$1:00')
+  return Date.parse(normalized)
 }
 
 export function toCanonicalDeadline(value) {

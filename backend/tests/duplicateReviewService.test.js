@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createDuplicateReviewService } from '../src/modules/submissions/duplicateReviewService.js'
 
-function makeClient(saved, pageCount = 2) {
+function makeClient(saved, pageCount = 2, sameStudent = false) {
   const rows = {
-    submissions: [{ id: 'a', assignment_id: 'assignment' }, { id: 'b', assignment_id: 'assignment' }],
+    submissions: [{ id: 'a', assignment_id: 'assignment', student_id: 'student-a' }, { id: 'b', assignment_id: 'assignment', student_id: sameStudent ? 'student-a' : 'student-b' }],
     submission_files: [
       { id: 'a1', submission_id: 'a', storage_path: 'a/1.png', mime_type: 'image/png', page_order: 1 },
       { id: 'a2', submission_id: 'a', storage_path: 'a/2.png', mime_type: 'image/png', page_order: 2 },
@@ -48,6 +48,19 @@ for (const same of [true, false]) test(`two visual page comparisons ${same ? 'wa
   assert.equal(saved[0].value.second_submission_id, 'b')
 })
 
+test('attempts from the same student are not compared or flagged', async () => {
+  const saved = []
+  let comparisons = 0
+  const service = createDuplicateReviewService({
+    adminClient: makeClient(saved, 1, true),
+    storageService: { async downloadPrivateImage() { return Buffer.from('image') } },
+    provider: { async compareHandwrittenPages() { comparisons++; return { visually_same_work: true, confidence: 0.9, evidence: 'Same' } } },
+  })
+  await service.check('a')
+  assert.equal(comparisons, 0)
+  assert.equal(saved.filter(entry => entry.table === 'duplicate_checks').length, 0)
+})
+
 test('one-page submissions from two students are compared and can be flagged', async () => {
   const saved = []
   const service = createDuplicateReviewService({
@@ -58,4 +71,24 @@ test('one-page submissions from two students are compared and can be flagged', a
   await service.check('b')
   assert.equal(saved.length, 1)
   assert.equal(saved[0].value.status, 'SUSPECTED')
+})
+
+test('duplicate evidence presents the selected submission first even when UUID order is reversed', async () => {
+  const rows = {
+    duplicate_checks: [{ first_submission_id: 'a', second_submission_id: 'b', status: 'SUSPECTED',
+      matching_pages: [{ first: 'a1', second: 'b1', evidence: 'Cùng nét chữ.', confidence: 0.9 }] }],
+    submission_files: [{ id: 'a1', storage_path: 'a/1.png' }, { id: 'b1', storage_path: 'b/1.png' }],
+  }
+  const adminClient = { from(table) { return {
+    select() { return this }, eq() { return this }, or() { return Promise.resolve({ data: rows[table], error: null }) },
+    in() { return Promise.resolve({ data: rows[table], error: null }) },
+  } } }
+  const service = createDuplicateReviewService({ adminClient,
+    submissionService: { async getSubmission() { return { assignment_id: 'assignment' } } },
+    storageService: { async createSignedUrl({ path }) { return `https://signed.test/${path}` } },
+  })
+  const [pair] = await service.getTeacherEvidence({}, 'b')
+  assert.equal(pair.other_submission_id, 'a')
+  assert.equal(pair.evidence[0].first_url, 'https://signed.test/b/1.png')
+  assert.equal(pair.evidence[0].second_url, 'https://signed.test/a/1.png')
 })

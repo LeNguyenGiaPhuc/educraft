@@ -11,6 +11,7 @@ import { createAiJobWorker } from './modules/ai-evaluations/aiJobWorker.js'
 import { createBackgroundEvaluationService } from './modules/ai-evaluations/backgroundEvaluationService.js'
 import { createAiUsageController } from './modules/ai-evaluations/aiUsageController.js'
 import { createAiUsageRouter } from './modules/ai-evaluations/aiUsageRoutes.js'
+import { createAiResultCache } from './modules/ai-evaluations/aiResultCache.js'
 import {
   createAiUsageRecorder,
   createAiUsageService,
@@ -55,6 +56,8 @@ export function createAiProvider(config) {
       apiKey: config.GEMINI_API_KEY,
       model: config.GEMINI_MODEL,
       timeoutMs: config.AI_TIMEOUT_MS,
+      inputUsdPer1mTokens: config.AI_GEMINI_INPUT_USD_PER_1M_TOKENS,
+      outputUsdPer1mTokens: config.AI_GEMINI_OUTPUT_USD_PER_1M_TOKENS,
     })
   }
 
@@ -171,6 +174,8 @@ export function createDependencies(config) {
   const duplicateRouter = createDuplicateRouter({ service: duplicateReviewService, authenticate })
   const backgroundEvaluationService = createBackgroundEvaluationService({
     adminClient: gateway.adminClient, storageService, provider, usageRecorder: aiUsageRecorder,
+    resultCache: createAiResultCache({ adminClient: gateway.adminClient }),
+    modelName: config.AI_PROVIDER === 'gemini' ? config.GEMINI_MODEL : config.OLLAMA_MODEL,
   })
   const aiJobWorker = createAiJobWorker({
     adminClient: gateway.adminClient,
@@ -193,7 +198,16 @@ export function createDependencies(config) {
     controller: aiEvaluationController,
     authenticate,
   })
-  const aiUsageService = createAiUsageService({ adminClient: gateway.adminClient })
+  const aiUsageService = createAiUsageService({
+    adminClient: gateway.adminClient,
+    pricing: config.AI_PROVIDER === 'gemini'
+      && config.AI_GEMINI_INPUT_USD_PER_1M_TOKENS != null
+      && config.AI_GEMINI_OUTPUT_USD_PER_1M_TOKENS != null
+      ? { model: config.GEMINI_MODEL, input_usd_per_1m_tokens: config.AI_GEMINI_INPUT_USD_PER_1M_TOKENS,
+        output_usd_per_1m_tokens: config.AI_GEMINI_OUTPUT_USD_PER_1M_TOKENS,
+        effective_date: config.AI_GEMINI_PRICING_EFFECTIVE_DATE ?? null }
+      : null,
+  })
   const aiEvaluationStreamRouter = createAiEvaluationStreamRouter({
     aiEvaluationService,
     authenticate,

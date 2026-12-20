@@ -46,6 +46,18 @@ test('history is bounded to 20 attempts, preserves distinct IDs and finalized fe
   }
 })
 
+test('multi-page history lists every page and offers on-demand original images', () => {
+  const html = render(History, { status: 'success', submissions: [{ id: 's', attemptNumber: 1,
+    pageCount: 2, fileName: 'first.png', files: [
+      { pageOrder: 1, fileName: 'first.png', url: null },
+      { pageOrder: 2, fileName: 'second.png', url: null },
+    ] }] })
+  assert.match(html, /2 ảnh/)
+  assert.match(html, /Trang 1: first.png/)
+  assert.match(html, /Trang 2: second.png/)
+  assert.match(html, /Mở ảnh bài nộp/)
+})
+
 test('upload pending disables file and submit, retains selected filename and genuine validation error', () => {
   const html = render(Form, { assignment, availability: { isOpen: true }, form: { fileName: 'ảnh bài ghi.png' }, errors: { file: 'Sai định dạng' }, request: { status: 'loading' }, onFileChange() {}, onSubmit() {} })
   assert.match(html, /accept="image\/png,image\/jpeg,image\/webp"/)
@@ -69,6 +81,18 @@ test('student form accepts several pages and shows their current order before up
   assert.ok(html.indexOf('trang-2.png') < html.indexOf('trang-1.png'))
   assert.match(html, /Đưa lên|Chuyển lên/)
   assert.match(html, /Bỏ ảnh/)
+})
+
+test('cancel selected pages stays on the upload form', () => {
+  const html = render(Form, { assignment, availability: { isOpen: true }, form: { files: [{ name: 'a.png' }], fileName: 'a.png' }, errors: {}, request: { status: 'idle' }, onFileChange() {}, onSubmit() {}, onCancel() {} })
+  assert.match(html, /<button[^>]*>Hủy<\/button>/)
+  assert.doesNotMatch(html, /<a[^>]*>Hủy<\/a>/)
+})
+
+test('teacher result note is labeled as teacher note in student history', () => {
+  const html = render(History, { status: 'success', submissions: [{ id: 's1', attemptNumber: 1, fileName: 'a.png', result: { finalStatus: 'completed', source: 'TEACHER', note: 'Lý do sửa', feedback: 'Ổn' } }] })
+  assert.match(html, /Ghi chú giáo viên: Lý do sửa/)
+  assert.match(html, /Xem nhận xét/)
 })
 
 test('protected pending has neutral placeholders and no identity, file or result', () => {

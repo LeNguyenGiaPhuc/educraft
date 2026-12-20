@@ -68,6 +68,26 @@ test('Gemini provider sends ordered image bytes and returns validated metadata',
   assert.doesNotMatch(requests[1].input, /student@example|studentId|email/i)
 })
 
+test('Gemini usage cost is an estimate only when rates and both token counts exist', async () => {
+  const interactions = []
+  const client = { interactions: { async create() { return {
+    output_text: checkerResult,
+    usage: { total_input_tokens: 1000000, total_output_tokens: 500000 },
+  } } } }
+  const provider = createGeminiAiProvider({ client, inputUsdPer1mTokens: 0.2, outputUsdPer1mTokens: 0.8 })
+  await provider.check({ reference_transcription: 'Mẫu', student_transcription: 'Bài nộp' },
+    { onInteraction: value => interactions.push(value) })
+  assert.equal(interactions[0].cost_usd, 0.6)
+  assert.equal(interactions[0].input_tokens, 1000000)
+
+  const unpriced = []
+  const noUsage = createGeminiAiProvider({ client: createFakeClient([checkerResult]),
+    inputUsdPer1mTokens: 0.2, outputUsdPer1mTokens: 0.8 })
+  await noUsage.check({ reference_transcription: 'Mẫu', student_transcription: 'Bài nộp' },
+    { onInteraction: value => unpriced.push(value) })
+  assert.equal(unpriced[0].cost_usd, null)
+})
+
 test('Gemini provider reports progress only after each completed stage', async () => {
   const progress = []
   const provider = createGeminiAiProvider({

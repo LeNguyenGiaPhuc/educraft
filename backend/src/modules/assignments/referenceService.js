@@ -143,6 +143,11 @@ export function createReferenceService({
     async uploadReference(auth, assignmentId, file) {
       const { supabase, teacherId } = requireTeacherContext(auth)
       await assignmentService.assertAssignmentWritable(auth, assignmentId)
+      const existing = await supabase.from('reference_files').select('id').eq('assignment_id', assignmentId)
+      throwDatabaseError(existing)
+      if ((existing.data ?? []).length >= 4) {
+        throw new AppError(409, 'REFERENCE_LIMIT_REACHED', 'Bài kiểm tra chỉ nhận tối đa 4 ảnh bài mẫu.')
+      }
 
       const uploaded = await storageService.uploadReferenceFile({
         client: supabase,
@@ -156,6 +161,10 @@ export function createReferenceService({
         .single()
 
       if (result.error) {
+        if (result.error.message === 'REFERENCE_LIMIT_REACHED') {
+          await storageService.rollbackUploadedFile(uploaded)
+          throw new AppError(409, 'REFERENCE_LIMIT_REACHED', 'Bài kiểm tra chỉ nhận tối đa 4 ảnh bài mẫu.')
+        }
         return rollbackNewObject(uploaded, result.error)
       }
 

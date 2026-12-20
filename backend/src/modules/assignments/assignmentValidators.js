@@ -14,6 +14,7 @@ const dueAt = z.string()
     error: 'Hạn nộp phải là thời gian RFC 3339 có múi giờ.',
   }))
 const coverageThreshold = z.number()
+  .int('Ngưỡng đạt phải là số nguyên.')
   .min(0, 'Ngưỡng đạt phải từ 0 đến 100.')
   .max(100, 'Ngưỡng đạt phải từ 0 đến 100.')
 const status = z.enum(ASSIGNMENT_STATUSES, {

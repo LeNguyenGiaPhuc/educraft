@@ -59,16 +59,15 @@ function buildApp({ service = createService(), authenticate = authenticatedAs() 
   })
 }
 
-test('assigned teacher can trigger and read an AI evaluation', async () => {
+test('assigned teacher reads an AI evaluation while manual trigger is disabled', async () => {
   const created = await request(buildApp())
     .post(`/api/submissions/${submissionId}/ai-evaluation`)
     .set('Origin', frontendOrigin)
   const read = await request(buildApp())
     .get(`/api/submissions/${submissionId}/ai-evaluation`)
 
-  assert.equal(created.status, 200)
-  assert.equal(created.body.data.submission_status, 'REQUIRES_REVIEW')
-  assert.equal(created.body.data.evaluation.id, evaluation.id)
+  assert.equal(created.status, 409)
+  assert.equal(created.body.error.code, 'AI_BACKGROUND_ONLY')
   assert.equal(read.status, 200)
   assert.equal(read.body.data.id, evaluation.id)
 })
@@ -128,7 +127,6 @@ test('request-provided identities are not passed to the AI service', async () =>
     authenticatedId: auth.profile.id,
     id,
   })), [
-    { operation: 'create', authenticatedId: teacherId, id: submissionId },
     { operation: 'get', authenticatedId: teacherId, id: submissionId },
   ])
   assert.equal(calls.every((call) => call.length === 3), true)
@@ -151,8 +149,8 @@ test('AI service failures use the shared safe error response', async () => {
   }))
     .get(`/api/submissions/${submissionId}/ai-evaluation`)
 
-  assert.equal(safeFailure.status, 500)
-  assert.equal(safeFailure.body.error.code, 'AI_EVALUATION_SAVE_FAILED')
+  assert.equal(safeFailure.status, 409)
+  assert.equal(safeFailure.body.error.code, 'AI_BACKGROUND_ONLY')
   assert.equal(internalFailure.status, 500)
   assert.deepEqual(internalFailure.body.error, {
     code: 'INTERNAL_ERROR',

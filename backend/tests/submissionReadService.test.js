@@ -195,6 +195,8 @@ test('student projection excludes other students and every AI draft field', asyn
   const own = submission(1, {
     status: 'REQUIRES_REVIEW',
     teacher_reviews: [review({ finalized: false })],
+    submission_results: [{ source: 'AI', reference_revision: 1, coverage_score: 75,
+      final_status: 'COMPLETED', feedback: 'Đã học đủ ý.', note: '1/2 trang chưa đọc được.' }],
   })
   const other = submission(2, {
     student_id: otherStudentId,
@@ -217,6 +219,7 @@ test('student projection excludes other students and every AI draft field', asyn
   assert.equal(JSON.stringify(result).includes('AI draft'), false)
   assert.equal(JSON.stringify(result).includes('confidence'), false)
   assert.equal(JSON.stringify(result).includes('Bản nháp nội bộ'), false)
+  assert.equal(result[0].published_result.note, null)
 })
 
 test('student sees only a finalized teacher result', async () => {
@@ -240,6 +243,19 @@ test('student sees only a finalized teacher result', async () => {
     finalized_at: '2026-09-14T02:00:00Z',
   })
   assert.equal(Object.hasOwn(result.teacher_result, 'private_review_note'), false)
+})
+
+test('student history signs every page in page order regardless of database row order', async () => {
+  const first = submission(1)
+  first.submission_files = [
+    { ...file(first.id, 1, 'trang-2.png'), id: 'page-2', page_order: 2, storage_path: 'second' },
+    { ...file(first.id, 1, 'trang-1.png'), id: 'page-1', page_order: 1, storage_path: 'first' },
+  ]
+  const supabase = createReadSupabase([accessibleAssignment(), membership(), { data: [first], error: null }])
+  const { service, studentAuth } = createService(supabase)
+  const [result] = await service.listOwnSubmissions(studentAuth, assignmentId)
+  assert.deepEqual(result.files.map(page => page.original_filename), ['trang-1.png', 'trang-2.png'])
+  assert.deepEqual(result.files.map(page => page.signed_url), [null, null])
 })
 
 test('only the selected finalized attempt exposes its Teacher result', async () => {

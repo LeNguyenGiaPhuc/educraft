@@ -156,3 +156,95 @@ test('a new reference revision reuses the same student image transcription', asy
   assert.equal(transcriptions, 1)
   assert.equal(publications, 2)
 })
+
+test('identical image sets reuse the AI result across attempts and a new revision recalculates', async () => {
+  let revision = 1, comparisons = 0
+  const cache = new Map()
+  const publications = []
+  const resultCache = {
+    async find(key) { return cache.get(key) ?? null },
+    async save(key, value) { if (!cache.has(key)) cache.set(key, value); return cache.get(key) },
+  }
+  const adminClient = {
+    from(table) {
+      if (table === 'submissions') return query([{ id: 's', assignment_id: 'a' }])
+      if (table === 'assignments') return query([{ id: 'a', title: 'Địa lí', coverage_threshold: 60, reference_revision: revision }])
+      if (table === 'reference_analysis_pages') return query([{ transcription: 'Mẫu', uncertain_content: [] }])
+      if (table === 'reference_files') return query([{ id: 'r', storage_path: 'r.png' }])
+      if (table === 'submission_files') return query([{ id: 'f', storage_path: 's.png', mime_type: 'image/png', page_order: 1 }])
+      if (table === 'submission_analysis_pages') return { ...query([]), upsert() { return Promise.resolve({ error: null }) } }
+      if (table === 'ai_evaluations') return { upsert() { return { select() { return { async single() { return { data: { id: 'e' }, error: null } } } } } } }
+      throw new Error(table)
+    },
+    async rpc(_name, args) { publications.push(args.result); return { data: true, error: null } },
+  }
+  const service = createBackgroundEvaluationService({ adminClient, resultCache, modelName: 'test-model',
+    storageService: { async downloadPrivateImage({ path }) { return Buffer.from(path === 'r.png' ? 'reference' : 'student') } },
+    provider: {
+      async transcribePage() { return { transcription: 'Nội dung', uncertain_content: [] } },
+      async evaluateTranscriptions(input) { comparisons++; return {
+        coverage_score: 70 + comparisons, confidence: 0.8, suggested_status: 'COMPLETED',
+        missing_content: [], feedback_draft: 'Đạt.', reference_transcription: input.referenceTranscription,
+        student_transcription: input.studentTranscription, uncertain_content: [],
+        provider: 'gemini', model_name: 'test-model', model_version: 'test-model', prompt_version: 'test', latency_ms: 1,
+      } },
+      async check() { return { status: 'PASSED', summary: 'Đã kiểm tra', findings: [] } },
+    },
+  })
+  await service.evaluate('s', 1, { id: 'job', lease_owner: 'worker' })
+  await service.evaluate('s', 1, { id: 'job', lease_owner: 'worker' })
+  assert.equal(comparisons, 1)
+  assert.equal(publications[1].coverage_score, publications[0].coverage_score)
+  revision = 2
+  await service.evaluate('s', 2, { id: 'job', lease_owner: 'worker' })
+  assert.equal(comparisons, 2)
+})
+
+test('full byte-identical reference and submission images receive exact 100 coverage', async () => {
+  let published, comparisons = 0
+  const adminClient = {
+    from(table) {
+      if (table === 'submissions') return query([{ id: 's', assignment_id: 'a' }])
+      if (table === 'assignments') return query([{ id: 'a', title: 'Địa lí', coverage_threshold: 80, reference_revision: 1 }])
+      if (table === 'reference_analysis_pages') return query([{ transcription: 'Mẫu', uncertain_content: [] }])
+      if (table === 'reference_files') return query([{ id: 'r', storage_path: 'ref.png' }])
+      if (table === 'submission_files') return query([{ id: 'f', storage_path: 'student.png', mime_type: 'image/png', page_order: 1 }])
+      if (table === 'submission_analysis_pages') return { ...query([]), upsert() { return Promise.resolve({ error: null }) } }
+      if (table === 'ai_evaluations') return { upsert() { return { select() { return { async single() { return { data: { id: 'e' }, error: null } } } } } } }
+      throw new Error(table)
+    },
+    async rpc(_name, args) { published = args.result; return { data: true, error: null } },
+  }
+  const service = createBackgroundEvaluationService({ adminClient,
+    resultCache: { async find() { return null }, async save(_key, value) { return value } },
+    storageService: { async downloadPrivateImage() { return Buffer.from('same-image') } },
+    provider: {
+      async transcribePage() { return { transcription: 'Mẫu', uncertain_content: [] } },
+      async evaluateTranscriptions() { comparisons++; throw new Error('should use exact image rule') },
+    },
+  })
+  assert.equal(await service.evaluate('s', 1, { id: 'job', lease_owner: 'worker' }), true)
+  assert.equal(comparisons, 0)
+  assert.equal(published.coverage_score, 100)
+  assert.equal(published.final_status, 'COMPLETED')
+})
+
+test('all unreadable student pages fail without publishing a result', async () => {
+  let publications = 0
+  const adminClient = {
+    from(table) {
+      if (table === 'submissions') return query([{ id: 's', assignment_id: 'a' }])
+      if (table === 'assignments') return query([{ id: 'a', title: 'Địa lí', coverage_threshold: 60, reference_revision: 1 }])
+      if (table === 'reference_analysis_pages') return query([{ transcription: 'Mẫu', uncertain_content: [] }])
+      if (table === 'submission_files') return query([{ id: 'f', storage_path: 'bad.png', mime_type: 'image/png', page_order: 1 }])
+      if (table === 'submission_analysis_pages') return query([])
+      throw new Error(table)
+    },
+    async rpc() { publications++; return { data: true, error: null } },
+  }
+  const service = createBackgroundEvaluationService({ adminClient, logger: { error() {} },
+    storageService: { async downloadPrivateImage() { throw new Error('unreadable') } }, provider: {} })
+  await assert.rejects(service.evaluate('s', 1, { id: 'job', lease_owner: 'worker' }),
+    error => error.code === 'AI_ALL_PAGES_UNREADABLE')
+  assert.equal(publications, 0)
+})

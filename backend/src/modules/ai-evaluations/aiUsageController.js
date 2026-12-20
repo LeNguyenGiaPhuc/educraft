@@ -3,7 +3,7 @@ import { sendData } from '../../common/response.js'
 export function createAiUsageController({ aiUsageService }) {
   return {
     async getSummary(request, response) {
-      const summary = await aiUsageService.getSummary(request.auth)
+      const summary = await aiUsageService.getSummary(request.auth, request.query)
       return sendData(response, summary)
     },
   }

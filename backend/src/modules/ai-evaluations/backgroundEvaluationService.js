@@ -1,4 +1,5 @@
 import { AppError } from '../../common/errors.js'
+import { createOrderedImageHasher, evaluationFingerprintFromDigests } from './evaluationFingerprint.js'
 import { parseCheckerResult, parseProviderResult, CHECKER_PROMPT_VERSION } from './aiEvaluationSchema.js'
 import { applyCoveragePolicy } from './coveragePolicy.js'
 import { REFERENCE_MATERIALS_BUCKET, STUDENT_SUBMISSIONS_BUCKET } from '../storage/storageService.js'
@@ -64,6 +65,7 @@ async function compareTranscriptions({ provider, input, onInteraction }) {
 
 export function createBackgroundEvaluationService({
   adminClient, storageService, provider, usageRecorder = { async record() {} }, logger = console,
+  resultCache = null, modelName = 'unknown',
 }) {
   async function readAssignment(id) {
     return requireData(await adminClient.from('assignments')
@@ -79,7 +81,7 @@ export function createBackgroundEvaluationService({
     if (!assignment || assignment.reference_revision !== revision) return false
     const files = requireData(await adminClient.from('reference_files')
       .select('id,storage_path,mime_type,created_at').eq('assignment_id', assignmentId)
-      .order('created_at', { ascending: true })) ?? []
+      .order('created_at', { ascending: true }).order('id', { ascending: true })) ?? []
     if (!files.length) throw new AppError(422, 'AI_REFERENCE_REQUIRED', 'Chưa có bài mẫu để phân tích.')
     const saved = requireData(await adminClient.from('reference_analysis_pages')
       .select('reference_file_id').eq('assignment_id', assignmentId).eq('reference_revision', revision)) ?? []
@@ -120,6 +122,55 @@ export function createBackgroundEvaluationService({
       .select('id,storage_path,mime_type,page_order').eq('submission_id', submissionId)
       .order('page_order', { ascending: true })) ?? []
     if (!files.length) throw new AppError(422, 'AI_SUBMISSION_IMAGE_REQUIRED', 'Bài nộp chưa có ảnh.')
+
+    async function saveAndPublish(evaluated, checker, note, interactions = []) {
+      const saved = requireData(await adminClient.from('ai_evaluations').upsert({
+        submission_id: submissionId, ...evaluated,
+        checker_status: checker?.status ?? null, checker_summary: checker?.summary ?? null,
+        checker_findings: checker?.findings ?? [], checker_prompt_version: checker ? CHECKER_PROMPT_VERSION : null,
+      }, { onConflict: 'submission_id' }).select('id').single())
+      try { await usageRecorder.record({ submissionId, evaluationId: saved?.id, interactions }) }
+      catch (error) { logger.error({ event: 'ai_usage_log_failed', submissionId, code: error?.code }) }
+      const published = requireData(await adminClient.rpc('publish_ai_result', {
+        target_job_id: job.id, worker_id: job.lease_owner,
+        target_submission_id: submissionId, target_revision: revision,
+        result: {
+          coverage_score: evaluated.coverage_score,
+          final_status: evaluated.suggested_status,
+          feedback: evaluated.feedback_draft,
+          note,
+        },
+      }))
+      return published === true
+    }
+
+    let fingerprint = null
+    let exactMatch = false
+    if (resultCache) {
+      try {
+        const referenceFiles = requireData(await adminClient.from('reference_files')
+          .select('id,storage_path').eq('assignment_id', assignment.id)
+          .order('created_at', { ascending: true }).order('id', { ascending: true })) ?? []
+        const referenceHasher = createOrderedImageHasher()
+        const studentHasher = createOrderedImageHasher()
+        for (const file of referenceFiles) referenceHasher.update(await download(REFERENCE_MATERIALS_BUCKET, file.storage_path))
+        for (const file of files) studentHasher.update(await download(STUDENT_SUBMISSIONS_BUCKET, file.storage_path))
+        const reference = referenceHasher.finish()
+        const student = studentHasher.finish()
+        ;({ fingerprint, exactMatch } = evaluationFingerprintFromDigests({
+          referenceDigest: reference.digest, studentDigest: student.digest,
+          referenceCount: reference.count, studentCount: student.count,
+          referenceRevision: revision, modelName,
+          assignmentScope: { id: assignment.id, title: assignment.title, threshold: assignment.coverage_threshold },
+        }))
+        const cached = await resultCache.find(fingerprint)
+        if (cached) return saveAndPublish(cached.evaluated, cached.checker, cached.note)
+      } catch (error) {
+        fingerprint = null
+        exactMatch = false
+        logger.error({ event: 'ai_result_cache_unavailable', submissionId, code: error?.code })
+      }
+    }
 
     const interactions = []
     const transcriptions = []
@@ -163,9 +214,19 @@ export function createBackgroundEvaluationService({
     }
     let comparison
     try {
-      comparison = await compareTranscriptions({
-        provider, input, onInteraction: interaction => interactions.push(interaction),
-      })
+      comparison = exactMatch
+        ? { result: {
+          coverage_score: 100, confidence: 1, suggested_status: 'COMPLETED',
+          missing_content: [], feedback_draft: 'Bài nộp trùng khớp toàn bộ ảnh bài mẫu.',
+          reference_transcription: input.referencePages.join('\n\n'),
+          student_transcription: input.studentPages.join('\n\n'),
+          uncertain_content: input.uncertainContent,
+          provider: 'exact-image-match', model_name: modelName, model_version: modelName,
+          prompt_version: 'exact-image-match-v1', latency_ms: 0,
+        }, checkerInputs: [] }
+        : await compareTranscriptions({
+          provider, input, onInteraction: interaction => interactions.push(interaction),
+        })
     } catch (error) {
       await usageRecorder.record({ submissionId, interactions })
       throw error
@@ -194,24 +255,13 @@ export function createBackgroundEvaluationService({
     if (checkerFailed) notes.push('Bước kiểm tra chéo chưa hoàn tất; nên xem lại.')
     if (comparison.checkerInputs) notes.push('Bài nhiều trang được đối chiếu từng phần; giáo viên nên xem lại kết quả tổng hợp.')
     else if (checker?.status && checker.status !== 'PASSED') notes.push('Kiểm tra chéo đề nghị giáo viên xem lại.')
-    const saved = requireData(await adminClient.from('ai_evaluations').upsert({
-      submission_id: submissionId, ...evaluated,
-      checker_status: checker?.status ?? null, checker_summary: checker?.summary ?? null,
-      checker_findings: checker?.findings ?? [], checker_prompt_version: checker ? CHECKER_PROMPT_VERSION : null,
-    }, { onConflict: 'submission_id' }).select('id').single())
-    try { await usageRecorder.record({ submissionId, evaluationId: saved?.id, interactions }) }
-    catch (error) { logger.error({ event: 'ai_usage_log_failed', submissionId, code: error?.code }) }
-    const published = requireData(await adminClient.rpc('publish_ai_result', {
-      target_job_id: job.id, worker_id: job.lease_owner,
-      target_submission_id: submissionId, target_revision: revision,
-      result: {
-        coverage_score: evaluated.coverage_score,
-        final_status: evaluated.suggested_status,
-        feedback: evaluated.feedback_draft,
-        note: notes.join(' '),
-      },
-    }))
-    return published === true
+    const payload = { evaluated, checker, note: notes.join(' ') }
+    let canonical = payload
+    if (fingerprint && !checkerFailed) {
+      try { canonical = await resultCache.save(fingerprint, payload) }
+      catch (error) { logger.error({ event: 'ai_result_cache_save_failed', submissionId, code: error?.code }) }
+    }
+    return saveAndPublish(canonical.evaluated, canonical.checker, canonical.note, interactions)
   }
 
   return { prepare, evaluate }

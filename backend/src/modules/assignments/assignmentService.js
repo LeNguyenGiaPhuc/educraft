@@ -194,7 +194,10 @@ export function createAssignmentService({ now = Date.now, adminClient } = {}) {
       const { supabase, teacherId } = requireTeacherContext(auth)
       const current = await getManagedAssignment(supabase, teacherId, assignmentId)
       assertClassWritable({ status: current.class_status })
-      assertOpenBeforeDeadline({ ...current, ...input })
+      if ((input.due_at && Date.parse(input.due_at) !== Date.parse(current.due_at))
+        || (input.status === 'OPEN' && current.status !== 'OPEN')) {
+        assertOpenBeforeDeadline({ ...current, ...input })
+      }
 
       const result = await supabase
         .from('assignments')

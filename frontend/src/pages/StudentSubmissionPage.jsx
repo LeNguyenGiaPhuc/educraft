@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, useSyncExternalStore } from 'react'
+import { Fragment, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 
 import PageErrorState from '../components/PageErrorState.jsx'
@@ -7,11 +7,13 @@ import {
   validateSubmissionForm,
 } from '../data/submissionValidation.js'
 import { submissionService } from '../services/submissionService.js'
+import { mapStudentSubmission } from '../services/studentSubmissionAdapter.js'
 import { createStudentSubmissionSession } from '../data/studentSubmissionSession.js'
 import { studentPage } from '../data/studentArchive.js'
 import StudentPagination from '../components/student/StudentPagination.jsx'
 import PaperEdge from '../components/kinetic/PaperEdge.jsx'
 import '../styles/student-folio.css'
+import AuthContext from '../contexts/AuthContext.js'
 
 function getFinalReviewStatusLabel(status) {
   return { completed: 'Hoàn thành', needs_completion: 'Cần bổ sung', requires_teacher_review: 'Cần giáo viên xem lại' }[status] ?? 'Cần giáo viên xem lại'
@@ -195,7 +197,20 @@ function StudentProgress({ assignment, availability, history }) {
 
 export function SubmissionHistory({ submissions, status, message }) {
   const [page, setPage] = useState(1)
+  const [pagesBySubmission, setPagesBySubmission] = useState({})
+  const [pageErrors, setPageErrors] = useState({})
   const view = studentPage(submissions, page, 20)
+  async function loadPages(id) {
+    setPagesBySubmission(current => ({ ...current, [id]: { loading: true } }))
+    try {
+      const detail = mapStudentSubmission(await submissionService.getSubmission(id))
+      setPagesBySubmission(current => ({ ...current, [id]: { files: detail.files } }))
+      setPageErrors(current => ({ ...current, [id]: '' }))
+    } catch (error) {
+      setPagesBySubmission(current => ({ ...current, [id]: null }))
+      setPageErrors(current => ({ ...current, [id]: error?.message ?? 'Không thể mở ảnh lúc này.' }))
+    }
+  }
   return (
     <section className="student-submission-history" aria-labelledby="submission-history-title">
       <div className="detail-section-heading student-history-heading">
@@ -228,7 +243,16 @@ export function SubmissionHistory({ submissions, status, message }) {
                 <Fragment key={item.id}>
                   <tr data-submission-id={item.id}>
                     <td className="table-primary-cell" data-label="Lần nộp"><span className="sf-attempt-number">{String(item.attemptNumber).padStart(2, '0')}</span><span>Lần {item.attemptNumber}</span></td>
-                    <td data-label="Tên file">{item.fileName}</td>
+                    <td data-label="Tên file">{item.pageCount > 1 ? `${item.pageCount} ảnh` : item.fileName}
+                      {(pagesBySubmission[item.id]?.files ?? item.files)?.length > 0 && <ol aria-label={`Ảnh của lần nộp ${item.attemptNumber}`}>
+                        {(pagesBySubmission[item.id]?.files ?? item.files).map((file, index) => <li key={`${item.id}:${file.pageOrder}:${file.fileName}`}>
+                          {file.url ? <a href={file.url} target="_blank" rel="noreferrer">Trang {index + 1}: {file.fileName}</a> : `Trang ${index + 1}: ${file.fileName}`}
+                        </li>)}
+                      </ol>}
+                      {item.pageCount > 0 && <button className="sf-view-pages-button" type="button" disabled={pagesBySubmission[item.id]?.loading}
+                        onClick={() => loadPages(item.id)}>{pagesBySubmission[item.id]?.loading ? 'Đang mở ảnh…' : 'Mở ảnh bài nộp'}</button>}
+                      {pageErrors[item.id] && <p role="alert">{pageErrors[item.id]}</p>}
+                    </td>
                     <td className="table-muted-cell" data-label="Thời gian nộp">{formatSubmissionDate(item.submittedAt)}</td>
                     <td data-label="Trạng thái">
                       <span className="table-status table-status-active student-history-status">
@@ -244,11 +268,13 @@ export function SubmissionHistory({ submissions, status, message }) {
                           <summary className="student-final-result-heading">
                             <span>{item.result.source === 'AI' ? 'Kết quả AI đã công bố' : 'Kết quả do giáo viên cập nhật'}</span>
                             <strong>{getFinalReviewStatusLabel(item.result.finalStatus)}</strong>
+                            <span className="student-result-expand">Xem nhận xét</span>
+                            <span className="student-result-collapse">Thu gọn</span>
                           </summary>
                           {item.result.coverageScore != null && <p>Độ bao phủ nội dung: {item.result.coverageScore}%</p>}
                           {item.result.isUpdating && <p role="status">Đang cập nhật theo bài mẫu mới.</p>}
                           {item.result.isUpdating && item.aiJob?.status === 'FAILED' && <p role="alert">Chưa cập nhật được theo bài mẫu mới; kết quả cũ vẫn được giữ.</p>}
-                          {item.result.note && <p>Ghi chú AI: {item.result.note}</p>}
+                          {item.result.note && <p>{item.result.source === 'TEACHER' ? 'Ghi chú giáo viên' : 'Ghi chú AI'}: {item.result.note}</p>}
                           <p className="sf-teacher-annotation">
                             <strong>Nhận xét:</strong> {item.result.feedback}
                           </p>
@@ -267,7 +293,7 @@ export function SubmissionHistory({ submissions, status, message }) {
   )
 }
 
-export function StudentSubmissionForm({ assignment, availability, form, hasPreviousSubmissions, errors, request, onFileChange, onMoveFile, onRemoveFile, onSubmit }) {
+export function StudentSubmissionForm({ assignment, availability, form, hasPreviousSubmissions, errors, request, onFileChange, onMoveFile, onRemoveFile, onCancel, onSubmit }) {
   const isSubmitting = request.status === 'loading'
   const hasValidationErrors = Object.keys(errors).length > 0
 
@@ -343,9 +369,9 @@ export function StudentSubmissionForm({ assignment, availability, form, hasPrevi
         </div>
 
         <div className="assignment-form-actions student-form-actions">
-          <Link className="button button-outline" to="/student">
+          <button className="button button-outline" type="button" disabled={isSubmitting} onClick={onCancel}>
             Hủy
-          </Link>
+          </button>
           <button
             aria-busy={isSubmitting}
             className="button button-primary"
@@ -362,9 +388,10 @@ export function StudentSubmissionForm({ assignment, availability, form, hasPrevi
 }
 
 export function StudentSubmissionWorkspace({ assignment, service = submissionService }) {
+  const auth = useContext(AuthContext)
   const [form, setForm] = useState({ assignmentId: assignment.id, files: [], file: null, fileName: '', fileSizeBytes: 0 })
   const [errors, setErrors] = useState({})
-  const [session] = useState(() => createStudentSubmissionSession(assignment.id, service))
+  const [session] = useState(() => createStudentSubmissionSession(assignment.id, service, { studentId: auth?.user?.id ?? 'anonymous' }))
   const { history: historyRequest, submit: submitRequest } = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot)
   const [now, setNow] = useState(Date.now)
   const availability = getAssignmentAvailability(assignment, now)
@@ -432,7 +459,7 @@ export function StudentSubmissionWorkspace({ assignment, service = submissionSer
     <div className="student-submission-layout sf-submission-folio">
       <div className="student-submit-column">
         {submitRequest.status === 'success' ? <SubmissionSuccess assignment={assignment} canResubmit={availability.isOpen} onSubmitAnother={handleSubmitAnother} request={submitRequest} /> :
-          <StudentSubmissionForm assignment={assignment} availability={availability} errors={errors} form={form} hasPreviousSubmissions={submissionHistory.length > 0} onFileChange={handleFileChange} onMoveFile={handleMoveFile} onRemoveFile={handleRemoveFile} onSubmit={handleSubmit} request={submitRequest} />}
+          <StudentSubmissionForm assignment={assignment} availability={availability} errors={errors} form={form} hasPreviousSubmissions={submissionHistory.length > 0} onFileChange={handleFileChange} onMoveFile={handleMoveFile} onRemoveFile={handleRemoveFile} onCancel={handleSubmitAnother} onSubmit={handleSubmit} request={submitRequest} />}
       </div>
       <div className="student-history-column"><SubmissionHistory message={historyRequest.message} status={historyRequest.status} submissions={submissionHistory} /></div>
     </div>

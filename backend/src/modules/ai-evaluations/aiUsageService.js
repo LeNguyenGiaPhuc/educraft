@@ -72,14 +72,39 @@ function numberOrZero(value) {
   return Number.isFinite(number) && number >= 0 ? number : 0
 }
 
-export function createAiUsageService({ adminClient } = {}) {
+function validateFilters(filters = {}) {
+  const from = String(filters.from ?? '').trim()
+  const to = String(filters.to ?? '').trim()
+  const model = String(filters.model ?? '').trim()
+  const provider = String(filters.provider ?? '').trim()
+  for (const value of [from, to]) {
+    if (!value) continue
+    const date = new Date(`${value}T00:00:00Z`)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime())
+      || date.toISOString().slice(0, 10) !== value) {
+      throw new AppError(400, 'INVALID_AI_USAGE_FILTER', 'Ngày lọc phải có dạng YYYY-MM-DD.')
+    }
+  }
+  if (from && to && from > to) throw new AppError(400, 'INVALID_AI_USAGE_FILTER', 'Ngày bắt đầu phải trước ngày kết thúc.')
+  if (model.length > 200 || provider.length > 50) throw new AppError(400, 'INVALID_AI_USAGE_FILTER', 'Bộ lọc quá dài.')
+  return { from, to, model, provider }
+}
+
+export function createAiUsageService({ adminClient, pricing = null } = {}) {
   return {
-    async getSummary(auth) {
+    async getSummary(auth, filters) {
       requireAdmin(auth)
+      const selected = validateFilters(filters)
+      const filtered = Object.values(selected).some(Boolean)
 
       let result
       try {
-        result = await adminClient.rpc('get_ai_usage_summary')
+        result = filtered
+          ? await adminClient.rpc('get_ai_usage_summary_filtered', {
+            from_day: selected.from || null, to_day: selected.to || null,
+            target_model: selected.model || null, target_provider: selected.provider || null,
+          })
+          : await adminClient.rpc('get_ai_usage_summary')
       } catch {
         throw new AppError(500, 'AI_USAGE_READ_FAILED', 'Không thể tải thống kê AI.')
       }
@@ -101,6 +126,7 @@ export function createAiUsageService({ adminClient } = {}) {
           : numberOrZero(row.avg_cost_usd),
         priced_calls: numberOrZero(row?.priced_calls),
         unpriced_calls: numberOrZero(row?.unpriced_calls),
+        ...(pricing ? { pricing } : {}),
       }
     },
   }

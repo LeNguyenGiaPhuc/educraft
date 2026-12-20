@@ -138,3 +138,5 @@
   .student-kinetic-shell .student-page .student-history-table td:first-child::before { display:none; }
   .student-kinetic-shell .student-page .student-history-table td.student-history-result-cell { padding:10px 0 20px; }
 }
+.sf-view-pages-button { margin-top: 8px; padding: 0; border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.sf-view-pages-button:disabled { opacity: .6; cursor: progress; }

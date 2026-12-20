@@ -20,7 +20,10 @@ function getSubmissionFile(submission) {
 }
 
 export function mapStudentSubmission(submission = {}) {
-  const file = getSubmissionFile(submission)
+  const files = Array.isArray(submission.files)
+    ? [...submission.files].sort((a, b) => a.page_order - b.page_order)
+    : [getSubmissionFile(submission)].filter(Boolean)
+  const file = files[0]
   const teacherResult = submission.teacher_result
   const published = submission.published_result
 
@@ -28,6 +31,12 @@ export function mapStudentSubmission(submission = {}) {
     id: submission.id,
     attemptNumber: submission.attempt_number ?? 1,
     fileName: file?.original_filename ?? 'Bài nộp',
+    files: files.map((page, index) => ({
+      pageOrder: page.page_order ?? index + 1,
+      fileName: page.original_filename ?? `Trang ${index + 1}`,
+      url: page.signed_url ?? null,
+    })),
+    pageCount: files.length,
     fileSizeBytes: file?.size_bytes ?? 0,
     submittedAt: submission.submitted_at ?? submission.created_at ?? null,
     status: STATUS_MAP[submission.status] ?? 'submitted',

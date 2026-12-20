@@ -305,7 +305,7 @@ export function createOllamaAiProvider({
             ? Number(body.eval_count)
             : null,
           latency_ms: Math.max(0, Date.now() - startedAt),
-          cost_usd: 0,
+          cost_usd: null,
         })
         return body
       } catch (error) {
@@ -318,7 +318,7 @@ export function createOllamaAiProvider({
           input_tokens: null,
           output_tokens: null,
           latency_ms: Math.max(0, Date.now() - startedAt),
-          cost_usd: 0,
+          cost_usd: null,
           error_code: error?.code ?? 'AI_PROVIDER_FAILED',
         })
         if (error instanceof AppError) throw error
