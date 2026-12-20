@@ -141,3 +141,8 @@ test('builds an absolute backend URL without issuing a request', () => {
   assert.equal(api.url('/api/auth/google'), 'http://localhost:3000/api/auth/google')
   assert.equal(requested, false)
 })
+
+test('supports same-origin API URLs for a production proxy', () => {
+  const api = createApiClient({ baseUrl: '' })
+  assert.equal(api.url('/api/auth/google'), '/api/auth/google')
+})
