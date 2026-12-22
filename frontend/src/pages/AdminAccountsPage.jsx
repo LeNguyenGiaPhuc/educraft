@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useAdminScope, useRegistryPage } from '../components/admin/registryHooks.js'
 import RegistryPagination from '../components/admin/RegistryPagination.jsx'
@@ -79,7 +79,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
     }
 
     if (form.password?.trim()) {
-      payload.password = form.password.trim()
+      payload.password = form.password
     }
 
     return scope.mutate('save', async () => {
@@ -194,13 +194,13 @@ function AdminAccountsPage() {
   const [notice, setNotice] = useState('')
   const [accounts, setAccounts] = useState([])
   const [classes, setClasses] = useState([])
-  const currentUserRef = useRef(null)
+  const [currentUser, setCurrentUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   const loadData = useCallback(() => {
     return scope.read('load', fetchAccountPageData, {
-      success: ({accountRows,classRows,me}) => { setError(null); setAccounts(accountRows.map(normalizeAdminAccount)); setClasses(classRows.map(normalizeClass)); currentUserRef.current=me },
+      success: ({accountRows,classRows,me}) => { setError(null); setAccounts(accountRows.map(normalizeAdminAccount)); setClasses(classRows.map(normalizeClass)); setCurrentUser(me) },
       error: error => setError(error.message ?? 'Không thể tải dữ liệu.'),
       settled: () => setLoading(false),
     })
@@ -234,7 +234,7 @@ function AdminAccountsPage() {
   }
 
   async function handleToggle(account) {
-    if (account.id === currentUserRef.current?.id) {
+    if (account.id === currentUser?.id) {
       setNotice('Không thể khóa tài khoản đang đăng nhập.')
       return
     }
@@ -255,7 +255,7 @@ function AdminAccountsPage() {
   }
 
   async function handleDelete(account) {
-    if(account.id===currentUserRef.current?.id) {setNotice('Không thể xóa tài khoản đang đăng nhập.');return}
+    if(account.id===currentUser?.id) {setNotice('Không thể xóa tài khoản đang đăng nhập.');return}
     if(!window.confirm(`Bạn có chắc chắn muốn xóa tài khoản ${account.username} không?`))return
     return scope.mutate('account:'+account.id, async()=>{setBusyId(account.id);return adminAccountService.deleteAccount(account.id)}, {
       success: async()=>{setNotice(`Đã xóa tài khoản ${account.username}.`);await loadData()},
@@ -366,8 +366,8 @@ function AdminAccountsPage() {
                     <td data-label="Thao tác">
                       <div className="admin-table-actions">
                         <button className="button button-outline" type="button" disabled={busyId === account.id} onClick={() => openEdit(account)}>Chỉnh sửa</button>
-                        <button className="button button-ghost" type="button" disabled={busyId === account.id} onClick={() => handleToggle(account)}>{account.status === 'locked' || account.status === 'pending' ? 'Kích hoạt' : 'Khóa'}</button>
-                        <button className="button button-danger" type="button" disabled={busyId === account.id} onClick={() => handleDelete(account)}>Xóa</button>
+                        <button className="button button-ghost" type="button" disabled={busyId === account.id || currentUser?.id === account.id} onClick={() => handleToggle(account)}>{account.status === 'locked' || account.status === 'pending' ? 'Kích hoạt' : 'Khóa'}</button>
+                        <button className="button button-danger" type="button" disabled={busyId === account.id || currentUser?.id === account.id} onClick={() => handleDelete(account)}>Xóa</button>
                       </div>
                     </td>
                   </tr>
@@ -381,7 +381,7 @@ function AdminAccountsPage() {
 
       {showAccountForm && (
         <AccountForm
-          initialForm={editingAccount ? { email: editingAccount.email ?? '', username: editingAccount.username, password: '', name: editingAccount.name, role: editingAccount.role, id: editingAccount.id } : { email: '', username: '', name: '', password: '', role: ROLES.ADMIN, id: '' }}
+          initialForm={editingAccount ? { email: editingAccount.email ?? '', username: editingAccount.username, password: '', name: editingAccount.name, role: editingAccount.role, id: editingAccount.id } : { email: '', username: '', name: '', password: '', role: ROLES.STUDENT, id: '' }}
           onCancel={() => setShowAccountForm(false)}
           onSaved={handleSaved}
         />

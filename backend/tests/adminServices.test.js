@@ -57,6 +57,24 @@ function adminAuth(supabase) {
   }
 }
 
+test('admin cannot lock or change their own role', async () => {
+  const client = createClient({ plans: { profiles: [{ data: { id: adminId, role: 'ADMIN', status: 'ACTIVE' }, error: null }] } })
+  const service = createAccountService({ adminClient: client })
+  await assert.rejects(service.updateAccount(adminAuth(client), adminId, { status: 'LOCKED' }), error => error.code === 'CANNOT_CHANGE_SELF')
+  assert.equal(client.calls.some(call => call.method === 'update'), false)
+})
+
+test('account deletion refuses assigned classes and memberships', async () => {
+  for (const table of ['classes', 'class_members']) {
+    const client = createClient({ plans: {
+      profiles: [{ data: { id: teacherId, role: 'TEACHER', status: 'ACTIVE' }, error: null }],
+      [table]: [{ count: 1, error: null }],
+    } })
+    const service = createAccountService({ adminClient: client })
+    await assert.rejects(service.deleteAccount(adminAuth(client), teacherId), error => error.code === 'ACCOUNT_HAS_HISTORY')
+  }
+})
+
 test('account creation and update reject whitespace inside usernames', () => {
   const valid = { username: 'qa_test', full_name: 'QA Test', email: 'qa@example.com', password: 'Test123!', role: 'STUDENT' }
   assert.equal(createAccountSchema.body.safeParse(valid).success, true)

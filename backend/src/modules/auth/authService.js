@@ -99,7 +99,11 @@ export function createAuthService({
       )
     },
 
-    async logout(accessToken) {
+    async logout(accessToken, refreshToken) {
+      if (!accessToken && refreshToken) {
+        const result = await authClient.auth.refreshSession({ refresh_token: refreshToken })
+        accessToken = result.data?.session?.access_token
+      }
       await revoke(accessToken)
     },
 

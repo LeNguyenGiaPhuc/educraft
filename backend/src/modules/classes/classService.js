@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 import { AppError } from '../../common/errors.js'
+import { searchFilter } from '../../common/searchFilter.js'
 
 const CLASS_COLUMNS = [
   'id',
@@ -203,7 +204,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         .select(CLASS_COLUMNS)
 
       if (query.search) {
-        builder = builder.or(`code.ilike.%${query.search}%, subject.ilike.%${query.search}%`)
+        builder = builder.or(searchFilter(['code', 'subject'], query.search))
       }
       if (query.status) {
         builder = builder.eq('status', query.status)

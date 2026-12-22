@@ -12,6 +12,7 @@ function NotFoundPage() {
       kicker="Lỗi 404"
       message="Đường dẫn bạn vừa mở không tồn tại hoặc đã được thay đổi."
       returnTo={returnTo}
+      returnLabel={user ? 'Về tổng quan' : 'Đăng nhập'}
       title="Trang không tồn tại"
     />
   )

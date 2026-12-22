@@ -1,7 +1,7 @@
 export function validateAccountPassword(password, { required = false } = {}) {
-  const value = String(password ?? '').trim()
+  const value = String(password ?? '')
 
-  if (!value) {
+  if (!value.trim()) {
     return required ? 'Mật khẩu không được để trống.' : ''
   }
 

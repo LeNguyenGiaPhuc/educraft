@@ -10,6 +10,9 @@ export function createErrorHandler(logger = console) {
       return next(error)
     }
 
+    if (error.type === 'entity.parse.failed') {
+      return response.status(400).json({ error: { code: 'INVALID_JSON', message: 'JSON không hợp lệ.' } })
+    }
     const knownError = error instanceof AppError
     const status = knownError ? error.status : 500
     const body = {
