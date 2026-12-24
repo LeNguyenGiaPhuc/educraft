@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import request from 'supertest'
+import { validImages } from './fixtures/images.js'
 
 import { createApp } from '../src/app.js'
 import { createSubmissionUploadRouter } from '../src/modules/submissions/submissionUploadRoutes.js'
@@ -43,7 +44,7 @@ test('student can start, upload one page, inspect, and complete one attempt', as
   const page = await request(app).post(`/api/submission-uploads/${uploadId}/files`)
     .set('Origin', 'http://localhost:5173')
     .field('client_file_key', fileKey)
-    .attach('file', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    .attach('file', validImages['image/png'],
       { filename: 'note.png', contentType: 'image/png' })
   assert.equal(page.status, 201)
   assert.equal(page.body.data.id, fileId)

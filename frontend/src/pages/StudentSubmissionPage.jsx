@@ -4,6 +4,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import PageErrorState from '../components/PageErrorState.jsx'
 import { formatAssignmentDeadline, getAssignmentAvailability } from '../data/assignmentDeadline.js'
 import {
+  validateSubmissionFileContents,
   validateSubmissionForm,
 } from '../data/submissionValidation.js'
 import { submissionService } from '../services/submissionService.js'
@@ -446,6 +447,8 @@ export function StudentSubmissionWorkspace({ assignment, service = submissionSer
     const nextErrors = validateSubmissionForm(form)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
+    const contentErrors = await validateSubmissionFileContents(form.files)
+    if (Object.keys(contentErrors).length) { setErrors(contentErrors); return }
     await session.submit({ files: form.files, fileName: form.fileName })
   }
   function handleSubmitAnother() {

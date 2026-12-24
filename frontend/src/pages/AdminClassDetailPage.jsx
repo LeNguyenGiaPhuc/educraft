@@ -117,7 +117,7 @@ async function fetchClassDetailData(classId) {
   const [classRow, studentRows, teacherRows, studentAccounts] = await Promise.all([
     adminClassService.getClass(classId),
     adminClassService.listStudents(classId),
-    adminAccountService.listAccounts({ role: ROLES.TEACHER, status: 'ACTIVE' }),
+    adminAccountService.listAccounts({ role: ROLES.TEACHER }),
     adminAccountService.listAccounts({ role: ROLES.STUDENT, status: 'ACTIVE' }),
   ])
 
@@ -183,7 +183,7 @@ function ClassRegistryDossier({ classId }) {
   }
 
   async function handleRemoveStudent(student) {
-    const confirmed = window.confirm(`Xóa ${student.name} khỏi lớp ${classroom.id}?`)
+    const confirmed = window.confirm(`Xóa ${student.name} khỏi lớp ${classroom.code}?`)
 
     if (!confirmed) {
       return
@@ -263,7 +263,7 @@ function ClassRegistryDossier({ classId }) {
             <h2>Hồ sơ lớp</h2>
             <dl className="admin-class-facts">
               <div><dt>Trạng thái</dt><dd>{getClassStatusLabel(classroom.status)}</dd></div><div><dt>Mã lớp</dt><dd>{classroom.code ?? classroom.id}</dd></div>
-              <div><dt>Giáo viên phụ trách</dt><dd>{teacher?.full_name ?? 'Chưa phân công'}</dd></div>
+              <div><dt>Giáo viên phụ trách</dt><dd>{teacher ? `${teacher.full_name}${teacher.status !== 'ACTIVE' ? ` (${teacher.status})` : ''}` : 'Chưa phân công'}</dd></div>
               <div><dt>Học kỳ</dt><dd>{classroom.semester}</dd></div>
               <div><dt>Năm học</dt><dd>{classroom.school_year}</dd></div>
               <div><dt>Học sinh đã tải</dt><dd>{students.length}</dd></div>
@@ -283,6 +283,7 @@ function ClassRegistryDossier({ classId }) {
         >
           <StudentImportPanel
             classId={classId}
+            students={students}
             onCancel={() => setShowImportPanel(false)}
             onImported={handleImported}
           />
@@ -300,7 +301,7 @@ function ClassRegistryDossier({ classId }) {
           onCancel={() => setShowEditForm(false)}
           onSaved={(savedClass) => {
             setShowEditForm(false)
-            setNotice(`Đã cập nhật lớp ${savedClass.id}.`)
+            setNotice(`Đã cập nhật lớp ${savedClass.code}.`)
             loadData()
           }}
         />

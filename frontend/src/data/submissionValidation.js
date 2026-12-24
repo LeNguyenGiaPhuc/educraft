@@ -1,5 +1,6 @@
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 const ACCEPTED_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp']
+const ACCEPTED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 export const FINAL_REVIEW_STATUSES = Object.freeze([
   'completed',
@@ -31,16 +32,38 @@ export function validateSubmissionForm(form = {}) {
       const fileSizeBytes = Number(file.size)
       if (!ACCEPTED_FILE_EXTENSIONS.some((extension) => fileName.endsWith(extension))) {
         errors.file = 'Chỉ nhận file JPG, JPEG, PNG hoặc WebP.'
+      } else if (file.type && !ACCEPTED_MIME_TYPES.has(file.type.toLowerCase())) {
+        errors.file = 'Nội dung file không phải ảnh JPG, PNG hoặc WebP.'
       } else if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
         errors.file = 'File bài ghi không hợp lệ.'
       } else if (fileSizeBytes > MAX_FILE_SIZE_BYTES) {
-        errors.file = 'Kích thước file không được vượt quá 5 MB.'
+        errors.file = 'Kích thước file không được vượt quá 5 MiB.'
       }
       if (errors.file) break
     }
   }
 
   return errors
+}
+
+export async function validateSubmissionFileContents(files = []) {
+  for (const file of files) {
+    if (typeof file.slice !== 'function') continue
+    let bytes
+    try {
+      bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+    } catch {
+      return { file: 'Không thể đọc file ảnh đã chọn.' }
+    }
+    const isPng = bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)
+    const isJpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+    const isWebp = bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP'
+    const detected = isPng ? 'image/png' : isJpeg ? 'image/jpeg' : isWebp ? 'image/webp' : null
+    if (!detected || (file.type && file.type.toLowerCase() !== detected)) {
+      return { file: 'Nội dung file không phải ảnh JPG, PNG hoặc WebP hợp lệ.' }
+    }
+  }
+  return {}
 }
 
 export function validateReviewForm(form = {}) {

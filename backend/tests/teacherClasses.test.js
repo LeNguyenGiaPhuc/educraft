@@ -25,6 +25,7 @@ function createQuery(result) {
     eq() { return query },
     in() { return query },
     order() { return query },
+    range() { return query },
     maybeSingle() { return Promise.resolve(result) },
     then(resolve, reject) { return Promise.resolve(result).then(resolve, reject) },
   }
@@ -121,7 +122,11 @@ test('teacher class service returns roster for an assigned class', async () => {
   const { supabase, tables } = createSupabase([
     { data: classRow, error: null },
     { data: [rosterRow], error: null },
-    { data: [{ class_id: classId }], error: null },
+    { data: [{ id: 'assignment-1', title: 'Bài kiểm tra 1' }], error: null },
+    { data: [
+      { student_id: rosterRow.student_id, assignment_id: 'assignment-1', submitted_at: '2026-09-16T00:00:00.000Z' },
+      { student_id: rosterRow.student_id, assignment_id: 'assignment-1', submitted_at: '2026-09-15T00:00:00.000Z' },
+    ], error: null },
   ])
 
   const result = await createTeacherClassService().getClass(teacherAuth(supabase), classId)
@@ -141,9 +146,11 @@ test('teacher class service returns roster for an assigned class', async () => {
       class_id: classId,
       student_number: '01',
       joined_at: rosterRow.joined_at,
+      latest_submission_at: '2026-09-16T00:00:00.000Z',
+      latest_submission_title: 'Bài kiểm tra 1',
     }],
   })
-  assert.deepEqual(tables, ['classes', 'class_members', 'assignments'])
+  assert.deepEqual(tables, ['classes', 'class_members', 'assignments', 'submissions'])
 })
 
 test('teacher class service rejects a non-teacher context', async () => {

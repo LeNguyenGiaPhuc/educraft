@@ -1,4 +1,5 @@
 import multer from 'multer'
+import sharp from 'sharp'
 
 import { AppError } from '../../common/errors.js'
 
@@ -41,12 +42,15 @@ export function validateImageFile(file) {
   }
 
   const buffer = file.buffer
+  if (!String(file.originalname ?? '').trim()) {
+    throw new AppError(400, 'INVALID_IMAGE_FILENAME', 'Tên file ảnh không hợp lệ.')
+  }
   const sizeBytes = Buffer.isBuffer(buffer) ? buffer.length : 0
   if (sizeBytes === 0) {
     throw new AppError(400, 'EMPTY_IMAGE', 'File ảnh không được để trống.')
   }
   if (sizeBytes > MAX_IMAGE_SIZE_BYTES) {
-    throw new AppError(400, 'IMAGE_TOO_LARGE', 'Kích thước ảnh không được vượt quá 5 MB.')
+    throw new AppError(400, 'IMAGE_TOO_LARGE', 'Kích thước ảnh không được vượt quá 5 MiB.')
   }
 
   const declaredMimeType = String(file.mimetype ?? '').toLowerCase()
@@ -107,12 +111,15 @@ export function createRequiredImageUpload(fieldName = 'file') {
         return
       }
 
-      try {
+      Promise.resolve().then(async () => {
         request.file = validateImageFile(request.file)
+        try {
+          await sharp(request.file.buffer, { limitInputPixels: 40_000_000 }).stats()
+        } catch {
+          throw new AppError(400, 'INVALID_IMAGE_CONTENT', 'Nội dung file không phải ảnh hợp lệ.')
+        }
         next()
-      } catch (validationError) {
-        next(toUploadError(validationError))
-      }
+      }).catch((validationError) => next(toUploadError(validationError)))
     })
   }
 }

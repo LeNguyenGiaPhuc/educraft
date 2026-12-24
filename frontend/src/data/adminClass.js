@@ -38,7 +38,7 @@ export function getClassStatusAction(status) {
 export function getDeleteClassConfirmation(classroom) {
   return (
     `Bạn có chắc chắn muốn xóa lớp ${classroom.code ?? classroom.id} không?\n\n`
-    + 'Sẽ gỡ các thành viên khỏi lớp và xóa dữ liệu liên quan. Số bài kiểm tra liên quan chưa được xác minh. '
+    + 'Chỉ có thể xóa lớp chưa có bài kiểm tra. Các thành viên sẽ được gỡ khỏi lớp. '
     + 'Tài khoản học sinh vẫn được giữ lại.'
   )
 }

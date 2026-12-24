@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import request from 'supertest'
+import { validImages } from './fixtures/images.js'
 
 import { createApp } from '../src/app.js'
 import { AppError } from '../src/common/errors.js'
@@ -14,11 +15,7 @@ import {
 const frontendOrigin = 'http://localhost:5173'
 const assignmentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const studentId = '33333333-3333-4333-8333-333333333333'
-const imageSignatures = {
-  'image/jpeg': Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-  'image/png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  'image/webp': Buffer.from('RIFF0000WEBP'),
-}
+const imageSignatures = validImages
 const createdSubmission = {
   id: '11111111-1111-4111-8111-111111111111',
   assignment_id: assignmentId,

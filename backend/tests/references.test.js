@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import request from 'supertest'
+import { validImages } from './fixtures/images.js'
 
 import { createApp } from '../src/app.js'
 import { AppError } from '../src/common/errors.js'
@@ -15,7 +16,7 @@ const frontendOrigin = 'http://localhost:5173'
 const teacherId = '22222222-2222-4222-8222-222222222222'
 const assignmentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const referenceId = '11111111-aaaa-4111-8111-111111111111'
-const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const image = validImages['image/png']
 const reference = {
   id: referenceId,
   assignment_id: assignmentId,

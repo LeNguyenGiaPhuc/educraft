@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 import { AppError } from '../../common/errors.js'
+import { canonicalStudentNumber, sortMembersByStudentNumber } from './studentNumber.js'
 
 const CLASS_COLUMNS = [
   'id',
@@ -231,7 +232,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         .order('student_number', { ascending: true })
 
       if (result.error) throw result.error
-      return (result.data ?? []).map((member) => ({
+      return sortMembersByStudentNumber(result.data).map((member) => ({
         id: member.student_id,
         email: member.student?.email ?? null,
         username: member.student?.username ?? null,
@@ -278,11 +279,11 @@ export function createClassService({ adminClient, storageService } = {}) {
     async updateClass(auth, classId, input) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      const classroom = await ensureClassExists(supabase, classId)
       if (input.code) {
         await ensureClassCodeUnique(supabase, input.code, classId)
       }
-      if (Object.hasOwn(input, 'teacher_id')) {
+      if (Object.hasOwn(input, 'teacher_id') && input.teacher_id !== classroom.teacher_id) {
         await ensureTeacher(supabase, input.teacher_id)
       }
 
@@ -316,6 +317,15 @@ export function createClassService({ adminClient, storageService } = {}) {
       await requireAdmin(auth)
       const supabase = auth.supabase
       await ensureClassExists(supabase, classId)
+      const assignmentResult = await supabase
+        .from('assignments')
+        .select('id')
+        .eq('class_id', classId)
+        .limit(1)
+      if (assignmentResult.error) throw assignmentResult.error
+      if (assignmentResult.data?.length) {
+        throw new AppError(409, 'CLASS_HAS_ASSIGNMENTS', 'Không thể xóa lớp đang có bài kiểm tra. Hãy lưu trữ lớp thay vì xóa.')
+      }
       const cleanupClient = adminClient ?? supabase
       const paths = await collectClassStoragePaths(cleanupClient, classId)
       const hasFiles = paths.referencePaths.length > 0 || paths.submissionPaths.length > 0
@@ -326,7 +336,12 @@ export function createClassService({ adminClient, storageService } = {}) {
         .from('classes')
         .delete()
         .eq('id', classId)
-      if (result.error) throw result.error
+      if (result.error) {
+        if (result.error.message?.includes('CLASS_HAS_ASSIGNMENTS')) {
+          throw new AppError(409, 'CLASS_HAS_ASSIGNMENTS', 'Không thể xóa lớp đang có bài kiểm tra. Hãy lưu trữ lớp thay vì xóa.')
+        }
+        throw result.error
+      }
 
       try {
         await Promise.all([
@@ -382,11 +397,10 @@ export function createClassService({ adminClient, storageService } = {}) {
         .from('class_members')
         .select('class_id,student_number')
         .eq('class_id', classId)
-        .eq('student_number', input.student_number)
-        .maybeSingle()
 
       if (studentNumberResult.error) throw studentNumberResult.error
-      if (studentNumberResult.data) {
+      const studentNumber = canonicalStudentNumber(input.student_number)
+      if ((studentNumberResult.data ?? []).some((member) => canonicalStudentNumber(member.student_number) === studentNumber)) {
         throw new AppError(409, 'STUDENT_NUMBER_CONFLICT', 'Số thứ tự học sinh đã tồn tại trong lớp.')
       }
 
@@ -395,7 +409,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         .insert({
           class_id: classId,
           student_id: input.student_id,
-          student_number: input.student_number.trim(),
+          student_number: studentNumber,
         })
         .select('class_id,student_id,student_number,joined_at')
         .single()
@@ -437,10 +451,11 @@ export function createClassService({ adminClient, storageService } = {}) {
       const supabase = auth.supabase
       await ensureClassExists(supabase, classId)
 
-      const normalizedRows = input.students.map((row) => ({
-        studentNumber: String(row.studentNumber ?? '').trim(),
+      const normalizedRows = input.students.map((row, index) => ({
+        studentNumber: canonicalStudentNumber(row.studentNumber),
         name: String(row.name ?? '').trim(),
         email: String(row.email ?? '').trim().toLowerCase(),
+        rowNumber: row.rowNumber ?? index + 2,
       }))
 
       const seenEmail = new Set()
@@ -448,19 +463,19 @@ export function createClassService({ adminClient, storageService } = {}) {
       const invalidRows = []
       for (const row of normalizedRows) {
         if (!row.studentNumber || row.studentNumber.length > 20) {
-          invalidRows.push({ email: row.email, error: 'STUDENT_NUMBER_INVALID' })
+          invalidRows.push({ email: row.email, rowNumber: row.rowNumber, error: 'STUDENT_NUMBER_INVALID' })
           continue
         }
-        if (!row.name || row.name.length > 120) {
-          invalidRows.push({ email: row.email, error: 'NAME_INVALID' })
+        if (!row.name || row.name.length > 120 || /^[=+@-]/.test(row.name)) {
+          invalidRows.push({ email: row.email, rowNumber: row.rowNumber, error: 'NAME_INVALID' })
           continue
         }
         if (seenEmail.has(row.email)) {
-          invalidRows.push({ email: row.email, error: 'EMAIL_DUPLICATE_IN_FILE' })
+          invalidRows.push({ email: row.email, rowNumber: row.rowNumber, error: 'EMAIL_DUPLICATE_IN_FILE' })
           continue
         }
         if (seenNumber.has(row.studentNumber)) {
-          invalidRows.push({ email: row.email, error: 'STUDENT_NUMBER_CONFLICT' })
+          invalidRows.push({ email: row.email, rowNumber: row.rowNumber, error: 'STUDENT_NUMBER_CONFLICT' })
           continue
         }
         seenEmail.add(row.email)
@@ -487,10 +502,15 @@ export function createClassService({ adminClient, storageService } = {}) {
 
       const profilesByEmail = new Map((profileResult.data ?? []).map((profile) => [profile.email.toLowerCase(), profile]))
       const membersByStudent = new Map((memberResult.data ?? []).map((member) => [member.student_id, member]))
-      const usedNumbers = new Set((memberResult.data ?? []).map((member) => member.student_number))
+      const usedNumbers = new Set((memberResult.data ?? []).map((member) => canonicalStudentNumber(member.student_number)))
       const newRows = []
       const rowsToAssign = []
       let skipped = 0
+      const rowConflict = (row, code, message) => {
+        throw new AppError(409, code, message, {
+          rows: [{ rowNumber: row.rowNumber, email: row.email, message }],
+        })
+      }
 
       for (const row of normalizedRows) {
         const existingProfile = profilesByEmail.get(row.email)
@@ -499,24 +519,24 @@ export function createClassService({ adminClient, storageService } = {}) {
           continue
         }
         if (existingProfile.role !== 'STUDENT') {
-          throw new AppError(409, 'IMPORT_ROLE_CONFLICT', 'Email đã thuộc tài khoản không phải học sinh.')
+          rowConflict(row, 'IMPORT_ROLE_CONFLICT', 'Email đã thuộc tài khoản không phải học sinh.')
         }
         if (normalizePersonName(existingProfile.full_name) !== normalizePersonName(row.name)) {
-          throw new AppError(409, 'IMPORT_NAME_CONFLICT', 'Họ tên không khớp với tài khoản học sinh hiện có.')
+          rowConflict(row, 'IMPORT_NAME_CONFLICT', 'Họ tên không khớp với tài khoản học sinh hiện có.')
         }
         if (membersByStudent.has(existingProfile.id)) {
           skipped += 1
           continue
         }
         if (usedNumbers.has(row.studentNumber)) {
-          throw new AppError(409, 'STUDENT_NUMBER_CONFLICT', 'Số thứ tự học sinh đã tồn tại trong lớp.')
+          rowConflict(row, 'STUDENT_NUMBER_CONFLICT', 'Số thứ tự học sinh đã tồn tại trong lớp.')
         }
         rowsToAssign.push({ row, profileId: existingProfile.id })
       }
 
       for (const row of newRows) {
         if (usedNumbers.has(row.studentNumber)) {
-          throw new AppError(409, 'STUDENT_NUMBER_CONFLICT', 'Số thứ tự học sinh đã tồn tại trong lớp.')
+          rowConflict(row, 'STUDENT_NUMBER_CONFLICT', 'Số thứ tự học sinh đã tồn tại trong lớp.')
         }
         rowsToAssign.push({ row })
       }
@@ -532,7 +552,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         }
 
         if (rowsToAssign.length === 0) {
-          return { created: 0, assigned: 0, skipped, memberships: [], authUserIds: [] }
+          return { created: 0, assigned: 0, skipped, memberships: [] }
         }
 
         let rpcResult
@@ -554,9 +574,8 @@ export function createClassService({ adminClient, storageService } = {}) {
         return {
           created: rpcResult.data?.created ?? newRows.length,
           assigned: rpcResult.data?.assigned ?? rowsToAssign.length - newRows.length,
-          skipped: rpcResult.data?.skipped ?? skipped,
+          skipped: skipped + (rpcResult.data?.skipped ?? 0),
           memberships: rpcResult.data?.memberships ?? [],
-          authUserIds: createdAuthUserIds,
         }
       } catch (error) {
         await rollbackAuthUsers(createdAuthUserIds)

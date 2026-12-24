@@ -33,7 +33,7 @@ function validateResourceId(resourceId) {
 
 function validateOriginalFilename(originalname) {
   const filename = String(originalname ?? '')
-  if (!filename || filename.includes('/') || filename.includes('\\') || filename.includes('\0')) {
+  if (!filename.trim() || filename.includes('/') || filename.includes('\\') || filename.includes('\0')) {
     throw new AppError(400, 'INVALID_IMAGE_FILENAME', 'Tên file ảnh không hợp lệ.')
   }
 

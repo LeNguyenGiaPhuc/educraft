@@ -1,6 +1,6 @@
 /** Local browsing only; IDs and the API's order remain authoritative. */
 export function normalizeStudentSearch(value) {
-  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim()
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
 export function studentPage(rows = [], page = 1, size = 20) {

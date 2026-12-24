@@ -378,6 +378,37 @@ test('import creates Auth users then uses one transactional RPC for profiles and
   assert.equal(result.memberships.length, 1)
 })
 
+test('mixed import reports skipped members without exposing Auth user IDs', async () => {
+  const userClient = createClient({
+    plans: {
+      classes: [{ data: { id: classId }, error: null }],
+      profiles: [{ data: [{ id: studentId, email: 'old@example.com', role: 'STUDENT', full_name: 'Old Student' }], error: null }],
+      class_members: [{ data: [{ student_id: studentId, student_number: '01' }], error: null }],
+    },
+    rpcResult: { data: { created: 1, assigned: 0, skipped: 0, memberships: [] }, error: null },
+  })
+  const adminClient = createClient({ authAdmin: { async createUser() { return { data: { user: { id: teacherId } }, error: null } } } })
+  const result = await createClassService({ adminClient }).importStudents(adminAuth(userClient), classId, {
+    students: [
+      { studentNumber: '01', name: 'Old Student', email: 'old@example.com' },
+      { studentNumber: '2', name: 'New Student', email: 'new@example.com' },
+    ],
+  })
+  assert.equal(result.skipped, 1)
+  assert.equal(Object.hasOwn(result, 'authUserIds'), false)
+})
+
+test('import rejects STT with the same numeric value as an existing member', async () => {
+  const userClient = createClient({ plans: {
+    classes: [{ data: { id: classId }, error: null }],
+    profiles: [{ data: [], error: null }],
+    class_members: [{ data: [{ student_id: studentId, student_number: '01' }], error: null }],
+  } })
+  await assert.rejects(createClassService().importStudents(adminAuth(userClient), classId, {
+    students: [{ studentNumber: '1', name: 'New Student', email: 'new@example.com' }],
+  }), (error) => error instanceof AppError && error.code === 'STUDENT_NUMBER_CONFLICT')
+})
+
 test('import rolls back every Auth user when the transactional RPC fails', async () => {
   const userClient = createClient({
     plans: {
@@ -457,6 +488,23 @@ test('import skips an existing membership without creating another Auth user', a
   assert.equal(result.memberships.length, 0)
 })
 
+test('import reports the Excel row of an STT conflict after an existing member is skipped', async () => {
+  const userClient = createClient({ plans: {
+    classes: [{ data: { id: classId }, error: null }],
+    profiles: [{ data: [{ id: teacherId, email: 'alice@example.com', role: 'STUDENT', full_name: 'Alice One' }], error: null }],
+    class_members: [{ data: [{ student_id: teacherId, student_number: '01' }], error: null }],
+  } })
+
+  await assert.rejects(
+    createClassService().importStudents(adminAuth(userClient), classId, { students: [
+      { studentNumber: '09', name: 'Alice One', email: 'alice@example.com', rowNumber: 2 },
+      { studentNumber: '01', name: 'Bob', email: 'bob@example.com', rowNumber: 3 },
+    ] }),
+    (error) => error instanceof AppError && error.code === 'STUDENT_NUMBER_CONFLICT'
+      && error.fields.rows[0].rowNumber === 3,
+  )
+})
+
 test('class creation rejects a teacher that is not active', async () => {
   const userClient = createClient({
     plans: {
@@ -481,25 +529,26 @@ test('class creation rejects a teacher that is not active', async () => {
   )
 })
 
-test('class deletion removes reference and submission objects after database cascade', async () => {
+test('editing class details keeps an unchanged locked teacher assignment', async () => {
+  const userClient = createClient({ plans: { classes: [
+    { data: { id: classId, teacher_id: teacherId }, error: null },
+    { data: { id: classId, teacher_id: teacherId, subject: 'History' }, error: null },
+  ] } })
+  const result = await createClassService().updateClass(adminAuth(userClient), classId, {
+    teacher_id: teacherId, subject: 'History',
+  })
+  assert.equal(result.subject, 'History')
+  assert.equal(userClient.calls.some((call) => call.method === 'select' && call.args[0] === 'id,role,status'), false)
+})
+
+test('class deletion refuses an existing assignment without removing any data', async () => {
   const assignmentId = '55555555-5555-4555-8555-555555555555'
-  const submissionId = '66666666-6666-4666-8666-666666666666'
-  const referencePath = `${assignmentId}/reference.png`
-  const submissionPath = `${submissionId}/submission.jpg`
   const userClient = createClient({
     plans: {
       classes: [
         { data: { id: classId, code: '10A1' }, error: null },
-        { data: null, error: null },
       ],
-    },
-  })
-  const adminClient = createClient({
-    plans: {
       assignments: [{ data: [{ id: assignmentId }], error: null }],
-      reference_files: [{ data: [{ storage_path: referencePath }], error: null }],
-      submissions: [{ data: [{ id: submissionId }], error: null }],
-      submission_files: [{ data: [{ storage_path: submissionPath }], error: null }],
     },
   })
   const cleanupCalls = []
@@ -508,13 +557,21 @@ test('class deletion removes reference and submission objects after database cas
     async removeSubmissionFiles(input) { cleanupCalls.push({ type: 'submission', ...input }) },
   }
 
-  const service = createClassService({ adminClient, storageService })
-  await service.deleteClass(adminAuth(userClient), classId)
+  const service = createClassService({ storageService })
+  await assert.rejects(service.deleteClass(adminAuth(userClient), classId),
+    (error) => error instanceof AppError && error.status === 409 && error.code === 'CLASS_HAS_ASSIGNMENTS')
 
-  assert.deepEqual(cleanupCalls.map(({ type, paths }) => ({ type, paths })), [
-    { type: 'reference', paths: [referencePath] },
-    { type: 'submission', paths: [submissionPath] },
-  ])
+  assert.deepEqual(cleanupCalls, [])
+  assert.equal(userClient.calls.some((call) => call.method === 'delete'), false)
+})
+
+test('class deletion permits a class without assignments', async () => {
+  const userClient = createClient({ plans: {
+    classes: [{ data: { id: classId, code: '10A1' }, error: null }, { data: null, error: null }],
+    assignments: [{ data: [], error: null }, { data: [], error: null }],
+  } })
+  await createClassService().deleteClass(adminAuth(userClient), classId)
+  assert.equal(userClient.calls.some((call) => call.method === 'delete'), true)
 })
 
 test('class roster returns profile fields and the per-class student number', async () => {

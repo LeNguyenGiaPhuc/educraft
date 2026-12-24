@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useAdminScope } from './admin/registryHooks.js'
 import { adminClassService } from '../services/adminClassService.js'
 import { ApiError } from '../services/apiClient.js'
-import { readStudentExcel } from '../data/studentImport.js'
+import { planRosterImport, readStudentExcel } from '../data/studentImport.js'
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 
@@ -36,10 +36,14 @@ function entryLabel(entry) {
     return 'Hợp lệ, sẵn sàng import'
   }
 
+  if (entry.kind === 'conflict') {
+    return 'STT đã tồn tại trong lớp'
+  }
+
   return 'Đã có trong lớp'
 }
 
-function StudentImportPanel({ classId, onCancel, onImported }) {
+function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
   const scope=useAdminScope()
   const inputRef = useRef(null)
   const [fileName, setFileName] = useState('')
@@ -101,22 +105,21 @@ function StudentImportPanel({ classId, onCancel, onImported }) {
 
       let plan = null
       if (validationErrors.length === 0 && result.rows.length > 0) {
+        const { entries, errors: rosterErrors } = planRosterImport(result.rows, students)
+        validationErrors.push(...rosterErrors)
         plan = {
           summary: {
             total: result.rows.length,
           },
-          errors: [],
-          warnings: [],
-          entries: result.rows.map((row) => ({
-            email: row.email,
-            kind: 'ready',
-          })),
+          errors: validationErrors,
+          warnings: result.warnings ?? [],
+          entries,
         }
       }
 
       setPreview(plan ? { ...plan, rows: result.rows } : null)
       setErrors(validationErrors)
-      setStatus(result.rows.length > 0 ? 'preview' : 'error')
+      setStatus(validationErrors.length === 0 && result.rows.length > 0 ? 'preview' : 'error')
       setMessage(
         result.rows.length > 0
           ? validationErrors.length === 0
@@ -142,6 +145,7 @@ function StudentImportPanel({ classId, onCancel, onImported }) {
           studentNumber: row.studentNumber,
           name: row.name,
           email: row.email,
+          rowNumber: row.rowNumber,
         })),
       })
 
@@ -154,14 +158,14 @@ function StudentImportPanel({ classId, onCancel, onImported }) {
     }, error: caughtError => {
       const errorsFromApi = caughtError instanceof ApiError && caughtError.fields?.rows
         ? caughtError.fields.rows.map((row) => ({
-            rowNumber: row.rowNumber ?? 1,
-            message: row.error ?? row.message ?? 'Không thể import học sinh.',
+            rowNumber: row.rowNumber,
+            message: row.message ?? row.error ?? 'Không thể import học sinh.',
           }))
         : []
 
       setStatus('error')
       setErrors(errorsFromApi.length ? errorsFromApi : [
-        { rowNumber: 1, message: caughtError instanceof ApiError ? caughtError.message : caughtError?.message ?? 'Không thể lưu danh sách học sinh.' },
+        { message: caughtError instanceof ApiError ? caughtError.message : caughtError?.message ?? 'Không thể lưu danh sách học sinh.' },
       ])
       setMessage('Không thể lưu danh sách học sinh.')
     } })
@@ -251,7 +255,7 @@ function StudentImportPanel({ classId, onCancel, onImported }) {
         <div className="student-import-preview">
           <strong>Xem trước danh sách</strong>
           <div className="student-import-summary">
-            <span>{preview.summary.total} dòng hợp lệ</span>
+            <span>{preview.summary.total} dòng đã đọc</span>
             <span>Hệ thống sẽ kiểm tra tài khoản và lớp khi xác nhận import</span>
           </div>
           <div className="student-import-preview-wrap">
@@ -292,7 +296,7 @@ function StudentImportPanel({ classId, onCancel, onImported }) {
         >
           {status === 'submitting' ? 'Đang import…' : 'Xác nhận import vào lớp'}
         </button>
-        {(status === 'success' || status === 'error') && (
+        {fileName && status !== 'submitting' && (
           <button className="button button-outline" type="button" onClick={reset}>
             Chọn file khác
           </button>

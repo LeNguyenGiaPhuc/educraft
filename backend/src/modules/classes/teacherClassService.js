@@ -1,4 +1,5 @@
 import { AppError } from '../../common/errors.js'
+import { sortMembersByStudentNumber } from './studentNumber.js'
 
 const CLASS_COLUMNS = [
   'id',
@@ -57,7 +58,30 @@ async function readAssignmentCounts(supabase, classIds) {
   return countRowsByClass(result.data)
 }
 
-function mapStudent(member) {
+async function readLatestSubmissions(supabase, assignmentIds) {
+  const latestByStudent = new Map()
+  if (assignmentIds.length === 0) return latestByStudent
+
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const result = await supabase
+      .from('submissions')
+      .select('student_id,assignment_id,submitted_at')
+      .in('assignment_id', assignmentIds)
+      .order('submitted_at', { ascending: false })
+      .range(offset, offset + pageSize - 1)
+    throwDatabaseError(result)
+    for (const submission of result.data ?? []) {
+      if (!latestByStudent.has(submission.student_id)) {
+        latestByStudent.set(submission.student_id, submission)
+      }
+    }
+    if ((result.data?.length ?? 0) < pageSize) break
+  }
+  return latestByStudent
+}
+
+function mapStudent(member, latestSubmission, assignmentsById) {
   return {
     id: member.student_id,
     email: member.student?.email ?? null,
@@ -69,6 +93,8 @@ function mapStudent(member) {
     class_id: member.class_id,
     student_number: member.student_number,
     joined_at: member.joined_at,
+    latest_submission_at: latestSubmission?.submitted_at ?? null,
+    latest_submission_title: assignmentsById.get(latestSubmission?.assignment_id) ?? null,
   }
 }
 
@@ -136,22 +162,26 @@ export function createTeacherClassService() {
       const { supabase, teacherId } = requireTeacherContext(auth)
       const classroom = await readAssignedClass(supabase, teacherId, classId)
 
-      const [membersResult, assignmentCounts] = await Promise.all([
+      const [membersResult, assignmentsResult] = await Promise.all([
         supabase
           .from('class_members')
           .select(`class_id,student_id,student_number,joined_at,student:profiles!class_members_student_id_fkey(${STUDENT_COLUMNS})`)
           .eq('class_id', classId)
           .order('student_number', { ascending: true }),
-        readAssignmentCounts(supabase, [classId]),
+        supabase.from('assignments').select('id,title').eq('class_id', classId),
       ])
 
       throwDatabaseError(membersResult)
+      throwDatabaseError(assignmentsResult)
+      const assignments = assignmentsResult.data ?? []
+      const latestByStudent = await readLatestSubmissions(supabase, assignments.map((assignment) => assignment.id))
+      const assignmentsById = new Map(assignments.map((assignment) => [assignment.id, assignment.title]))
 
       return {
         ...classroom,
         student_count: membersResult.data?.length ?? 0,
-        assignment_count: assignmentCounts.get(classId) ?? 0,
-        students: (membersResult.data ?? []).map(mapStudent),
+        assignment_count: assignments.length,
+        students: sortMembersByStudentNumber(membersResult.data).map((member) => mapStudent(member, latestByStudent.get(member.student_id), assignmentsById)),
       }
     },
   }
