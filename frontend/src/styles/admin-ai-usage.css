@@ -1,5 +1,16 @@
 .admin-kinetic .ar-ai-usage { min-width: 0; }
 
+.admin-ai-usage-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 16px 0;
+}
+.admin-ai-usage-filters label { display: grid; gap: 5px; font-size: 13px; }
+.admin-ai-usage-filters input { min-height: 40px; padding: 8px; border: 1px solid var(--ar-line, var(--border)); background: var(--surface); color: inherit; }
+.admin-ai-usage-filters button { min-height: 40px; padding: 8px 16px; }
+
 .ar-ai-ledger {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));

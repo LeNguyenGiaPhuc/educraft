@@ -25,6 +25,11 @@ export function AiUsageContent({ state }) {
         </dl>
         <p>Chi phí trung bình trên {usage.priced ?? 'chưa xác định'} lượt có giá;
           {' '}{usage.unpriced ?? 'chưa xác định'} lượt chưa có giá. Chi phí máy chạy AI local chưa được đo.</p>
+        {state.data.pricing && <p>Chi phí là ước tính theo giá đã cấu hình cho {state.data.pricing.model}:
+          {' '}đầu vào {state.data.pricing.input_usd_per_1m_tokens} USD / 1 triệu token,
+          {' '}đầu ra {state.data.pricing.output_usd_per_1m_tokens} USD / 1 triệu token.
+          {state.data.pricing.effective_date && <> Mốc giá: {state.data.pricing.effective_date}.</>}
+          {' '}Đây không phải hóa đơn của nhà cung cấp.</p>}
       </>}
     </section>
   )
@@ -34,15 +39,26 @@ export default function AdminAiUsagePanel() {
   const { user } = useAuth()
   const allowed = canAccessRole(user, [ROLES.ADMIN])
   const [state, setState] = useState({ status: 'loading' })
+  const [filters, setFilters] = useState({ from: '', to: '', model: '', provider: '' })
+  const [applied, setApplied] = useState({})
   useEffect(() => {
     if (!allowed) return
     let active = true
-    aiUsageService.getSummary()
+    aiUsageService.getSummary(applied)
       .then((data) => { if (active) setState({ status: 'success', data }) })
       .catch((error) => {
         if (active) setState({ status: 'error', message: error?.message ?? 'Không thể tải thống kê AI.' })
       })
     return () => { active = false }
-  }, [allowed])
-  return allowed ? <AiUsageContent state={state} /> : null
+  }, [allowed, applied])
+  return allowed ? <>
+    <form className="admin-ai-usage-filters" onSubmit={event => { event.preventDefault(); setApplied({ ...filters }); setState({ status: 'loading' }) }}>
+      <label>Từ ngày <input type="date" value={filters.from} onChange={event => setFilters(current => ({ ...current, from: event.target.value }))} /></label>
+      <label>Đến ngày <input type="date" value={filters.to} onChange={event => setFilters(current => ({ ...current, to: event.target.value }))} /></label>
+      <label>Model <input value={filters.model} onChange={event => setFilters(current => ({ ...current, model: event.target.value }))} /></label>
+      <label>Provider <input value={filters.provider} onChange={event => setFilters(current => ({ ...current, provider: event.target.value }))} /></label>
+      <button type="submit">Lọc thống kê</button>
+    </form>
+    <AiUsageContent state={state} />
+  </> : null
 }

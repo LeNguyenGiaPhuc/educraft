@@ -157,8 +157,11 @@
 .student-kinetic-shell .student-page .student-final-result-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; }
 .student-kinetic-shell .student-page .student-final-result-heading strong { color: var(--kf-ink); }
 .student-kinetic-shell .student-page .student-final-result-heading { min-height: 44px; align-items: center; cursor: pointer; }
-.student-kinetic-shell .student-page .student-final-result-heading::after { content: 'Xem nhận xét'; font-size: 12px; text-decoration: underline; }
-.student-kinetic-shell .student-page details[open] > .student-final-result-heading::after { content: 'Thu gọn'; }
+.student-kinetic-shell .student-page .student-result-expand,
+.student-kinetic-shell .student-page .student-result-collapse { font-size: 12px; text-decoration: underline; }
+.student-kinetic-shell .student-page .student-result-collapse,
+.student-kinetic-shell .student-page details[open] .student-result-expand { display: none; }
+.student-kinetic-shell .student-page details[open] .student-result-collapse { display: inline; }
 .student-kinetic-shell .student-page .student-submission-result p { margin-top: 14px; font-size: 16px; line-height: 1.85; white-space: pre-wrap; }
 .student-kinetic-shell .student-page .table-empty { background: var(--kf-paper); color: var(--kf-ink); padding: 24px 0; font-size: 14px; }
 .student-kinetic-shell .sf-history-notice { font-size: 14px; line-height: 1.7; padding: 14px 0; }

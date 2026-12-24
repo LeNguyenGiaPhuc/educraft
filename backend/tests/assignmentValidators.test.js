@@ -37,6 +37,7 @@ test('assignment validators reject invalid assignment fields', () => {
     { ...validBody, title: '   ' },
     { ...validBody, coverage_threshold: -1 },
     { ...validBody, coverage_threshold: 101 },
+    { ...validBody, coverage_threshold: 75.5 },
     { ...validBody, status: 'active' },
     { ...validBody, due_at: 'not-a-date' },
     { ...validBody, due_at: '2026-09-18T23:59:00' },
@@ -70,4 +71,5 @@ test('update validator accepts only editable fields and rejects empty updates', 
   assert.equal(updateAssignmentSchema.body.safeParse({}).success, false)
   assert.equal(updateAssignmentSchema.body.safeParse({ class_id: classId }).success, false)
   assert.equal(updateAssignmentSchema.body.safeParse({ created_by: classId }).success, false)
+  assert.equal(updateAssignmentSchema.body.safeParse({ coverage_threshold: 75.5 }).success, false)
 })

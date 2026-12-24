@@ -261,6 +261,26 @@ function AssignmentDetailPage() {
     return () => { active = false; clearInterval(timer) }
   }, [assignmentId, state.status, state.assignmentId])
 
+  useEffect(() => {
+    if (state.status !== 'success' || state.assignmentId !== assignmentId) return undefined
+    let active = true
+    let refreshing = false
+    async function refreshReferenceUrls() {
+      if (!active || refreshing || document.visibilityState === 'hidden') return
+      refreshing = true
+      try {
+        const references = await referenceService.listReferences(assignmentId)
+        if (active) setState(current => current.assignmentId === assignmentId && current.detail
+          ? { ...current, detail: { ...current.detail, references: (references ?? []).map(mapReference) } }
+          : current)
+      } catch { /* Keep existing evidence links until the next refresh. */ }
+      finally { refreshing = false }
+    }
+    const timer = setInterval(refreshReferenceUrls, 240000)
+    document.addEventListener('visibilitychange', refreshReferenceUrls)
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', refreshReferenceUrls) }
+  }, [assignmentId, state.status, state.assignmentId])
+
   if (state.assignmentId === assignmentId && state.status === 'error') return <AssignmentDetailError message={state.message} />
 
   if (state.assignmentId !== assignmentId || state.status === 'loading' || !state.detail) {

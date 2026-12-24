@@ -30,6 +30,8 @@ test('maps a backend submission and finalized teacher result to the student view
     id: 'submission-1',
     attemptNumber: 2,
     fileName: 'note.png',
+    files: [{ pageOrder: 1, fileName: 'note.png', url: null }],
+    pageCount: 1,
     fileSizeBytes: 1200,
     submittedAt: '2026-09-14T09:30:00Z',
     status: 'approved',
@@ -64,4 +66,14 @@ test('published AI result is visible without a teacher review', () => {
     finalStatus: 'completed', feedback: 'Đã đối chiếu.',
     coverageScore: 72, source: 'AI', note: 'Nên xem lại một trang.', isUpdating: true,
   })
+})
+
+test('all submission pages remain available in their selected order', () => {
+  const result = mapStudentSubmission({ files: [
+    { original_filename: 'page-2.jpg', page_order: 2, signed_url: 'https://test/2' },
+    { original_filename: 'page-1.jpg', page_order: 1, signed_url: 'https://test/1' },
+  ] })
+  assert.equal(result.pageCount, 2)
+  assert.equal(result.fileName, 'page-1.jpg')
+  assert.deepEqual(result.files.map(file => file.url), ['https://test/1', 'https://test/2'])
 })

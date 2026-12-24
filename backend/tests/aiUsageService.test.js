@@ -73,3 +73,19 @@ test('AI usage summary rejects non-admin users before database access', async ()
   )
   assert.equal(called, false)
 })
+
+test('filtered usage summary forwards inclusive Vietnam dates and model/provider', async () => {
+  const calls = []
+  const service = createAiUsageService({ adminClient: { async rpc(...args) {
+    calls.push(args)
+    return { data: [{ total_calls: 1, priced_calls: 0, unpriced_calls: 1 }], error: null }
+  } } })
+  await service.getSummary(adminAuth, { from: '2026-12-20', to: '2026-12-20', model: 'gemini-x', provider: 'gemini' })
+  assert.deepEqual(calls[0], ['get_ai_usage_summary_filtered', {
+    from_day: '2026-12-20', to_day: '2026-12-20', target_model: 'gemini-x', target_provider: 'gemini',
+  }])
+  for (const filters of [{ from: '2026-02-30' }, { from: '2026-12-21', to: '2026-12-20' }]) {
+    await assert.rejects(service.getSummary(adminAuth, filters), error => error.code === 'INVALID_AI_USAGE_FILTER')
+  }
+  assert.equal(calls.length, 1)
+})

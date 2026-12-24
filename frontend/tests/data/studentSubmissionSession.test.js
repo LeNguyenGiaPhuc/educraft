@@ -136,3 +136,54 @@ test('a lost completion response reconciles the completed attempt after remount'
   assert.deepEqual([starts, uploads, completes], [1, 1, 1])
   assert.equal(values.size, 0)
 })
+
+test('a completed upload never claims a newly selected page', async () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  let starts = 0, uploaded = []
+  const service = {
+    async startUpload() { return { id: `upload-${++starts}` } },
+    async uploadPage(_id, file) { uploaded.push(file.name); return { id: `${file.name}-id` } },
+    async completeUpload() { if (starts === 1) throw new Error('lost response'); return row('new', 2) },
+    async getUpload() { return { status: 'COMPLETED', submission_id: 'old', student_id: 'student-a' } },
+    async getSubmission() { return row('old') },
+  }
+  await createStudentSubmissionSession('a', service, { storage, studentId: 'student-a' }).submit({ files: [{ name: 'old.png' }] })
+  const sent = await createStudentSubmissionSession('a', service, { storage, studentId: 'student-a' }).submit({ files: [{ name: 'new.png' }] })
+  assert.equal(sent, true)
+  assert.equal(starts, 2)
+  assert.deepEqual(uploaded, ['old.png', 'new.png'])
+})
+
+test('changing the selected page in the same mounted form starts a new upload', async () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  let starts = 0
+  const uploaded = []
+  const service = {
+    async startUpload() { return { id: `upload-${++starts}` } },
+    async getUpload() { return { status: 'OPEN', student_id: 'student-a' } },
+    async uploadPage(id, file) { uploaded.push([id, file.name]); return { id: `${file.name}-id` } },
+    async completeUpload() { throw new Error('offline') },
+  }
+  const session = createStudentSubmissionSession('a', service, { storage, studentId: 'student-a' })
+  await session.submit({ files: [{ name: 'first.png' }] })
+  await session.submit({ files: [{ name: 'second.png' }] })
+  assert.equal(starts, 2)
+  assert.deepEqual(uploaded, [['upload-1', 'first.png'], ['upload-2', 'second.png']])
+})
+
+test('a second student in the same tab cannot resume the first student upload', async () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  const started = []
+  const service = {
+    async startUpload() { const id = `upload-${started.length + 1}`; started.push(id); return { id } },
+    async uploadPage() { return { id: 'file' } },
+    async completeUpload() { throw new Error('offline') },
+    async getUpload() { throw new Error('student B must never inspect A upload') },
+  }
+  await createStudentSubmissionSession('a', service, { storage, studentId: 'student-a' }).submit({ files: [{ name: 'page.png' }] })
+  await createStudentSubmissionSession('a', service, { storage, studentId: 'student-b' }).submit({ files: [{ name: 'page.png' }] })
+  assert.deepEqual(started, ['upload-1', 'upload-2'])
+})

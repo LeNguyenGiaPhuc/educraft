@@ -20,7 +20,7 @@ function getDefaultAssignmentForm(classId, classrooms) {
 }
 
 function getAssignmentClassOptions(classrooms) {
-  return classrooms.map((classroom) => ({
+  return classrooms.filter((classroom) => classroom.status !== 'ARCHIVED').map((classroom) => ({
     id: classroom.id,
     label: `${classroom.name} (${classroom.studentCount} học sinh)`,
   }))

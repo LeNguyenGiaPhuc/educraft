@@ -124,7 +124,7 @@ function relatedRecord(value) {
 async function projectFiles(files, createSignedUrl) {
   if (!Array.isArray(files)) return []
 
-  return Promise.all(files.map(async (file) => ({
+  return Promise.all([...files].sort((a, b) => a.page_order - b.page_order).map(async (file) => ({
     id: file.id,
     storage_path: file.storage_path,
     signed_url: createSignedUrl ? await createSignedUrl(file.storage_path) : null,
@@ -161,6 +161,8 @@ async function projectSubmissionBase(submission, createSignedUrl, referenceRevis
 
 async function projectStudentSubmission(submission, createSignedUrl, referenceRevision) {
   const projected = await projectSubmissionBase(submission, createSignedUrl, referenceRevision)
+  // Internal AI diagnostics belong in the teacher projection only.
+  if (projected.published_result?.source === 'AI') projected.published_result.note = null
   const review = relatedRecord(submission.teacher_reviews)
 
   if (review?.is_finalized === true) {

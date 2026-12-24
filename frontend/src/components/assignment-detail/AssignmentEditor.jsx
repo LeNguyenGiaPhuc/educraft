@@ -9,6 +9,7 @@ import {
   validateAssignmentTitle,
 } from '../../data/assignmentTitle.js'
 import { assignmentService } from '../../services/assignmentService.js'
+import { validateAssignmentThreshold } from '../../data/assignmentForm.js'
 import AssignmentPaperEdge from '../teacher/AssignmentPaperEdge.jsx'
 
 export default function AssignmentEditor({ assignment, onSaved, onCancel }) {
@@ -29,10 +30,12 @@ export default function AssignmentEditor({ assignment, onSaved, onCancel }) {
     event.preventDefault()
     const titleError = validateAssignmentTitle(form.title)
     const dueAt = toAssignmentUpdateDeadline(form.dueAt, assignment.dueAt)
-    if (titleError || !dueAt) {
+    const threshold = String(form.threshold).trim()
+    const thresholdValid = validateAssignmentThreshold(threshold)
+    if (titleError || !dueAt || !thresholdValid) {
       setState({
         status: 'error',
-        message: titleError ?? 'Nhập hạn nộp hợp lệ.',
+        message: titleError ?? (!dueAt ? 'Nhập hạn nộp hợp lệ.' : 'Ngưỡng đạt phải là số nguyên từ 0 đến 100.'),
       })
       return
     }
@@ -42,7 +45,7 @@ export default function AssignmentEditor({ assignment, onSaved, onCancel }) {
       await assignmentService.updateAssignment(assignment.id, {
         title: form.title.trim(),
         due_at: dueAt,
-        coverage_threshold: Number(form.threshold),
+        coverage_threshold: Number(threshold),
         status: form.status,
       })
       onSaved()
@@ -66,7 +69,7 @@ export default function AssignmentEditor({ assignment, onSaved, onCancel }) {
         </div>
         <div className="form-field form-field-narrow teacher-field teacher-field-narrow">
           <label htmlFor="edit-assignment-threshold">Ngưỡng đạt (%)</label>
-          <input id="edit-assignment-threshold" max="100" min="0" name="threshold" onChange={handleChange} type="number" value={form.threshold} />
+          <input id="edit-assignment-threshold" max="100" min="0" step="1" name="threshold" onChange={handleChange} type="number" value={form.threshold} />
         </div>
         <div className="form-field form-field-narrow teacher-field teacher-field-narrow">
           <label htmlFor="edit-assignment-status">Trạng thái</label>

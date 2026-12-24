@@ -105,9 +105,10 @@ function parseJsonResponse(response, parser) {
 }
 
 function tokenCount(response, camelCaseName, snakeCaseName) {
-  const usage = response?.usageMetadata ?? response?.usage_metadata
-  const value = usage?.[camelCaseName] ?? usage?.[snakeCaseName]
-  return Number.isFinite(Number(value)) ? Number(value) : null
+  const usage = response?.usage ?? response?.usageMetadata ?? response?.usage_metadata
+  const interactionName = camelCaseName === 'promptTokenCount' ? 'total_input_tokens' : 'total_output_tokens'
+  const value = usage?.[interactionName] ?? usage?.[camelCaseName] ?? usage?.[snakeCaseName]
+  return value != null && Number.isFinite(Number(value)) ? Number(value) : null
 }
 
 export function createGeminiAiProvider({
@@ -115,6 +116,8 @@ export function createGeminiAiProvider({
   model = 'gemini-3.5-flash-lite',
   timeoutMs = 30000,
   temperature = 0.1,
+  inputUsdPer1mTokens,
+  outputUsdPer1mTokens,
   client,
   now = Date.now,
 } = {}) {
@@ -135,16 +138,20 @@ export function createGeminiAiProvider({
         }, { timeout: timeoutMs }),
         timeoutMs,
       )
+      const inputTokens = tokenCount(response, 'promptTokenCount', 'prompt_token_count')
+      const outputTokens = tokenCount(response, 'candidatesTokenCount', 'candidates_token_count')
+      const priced = inputTokens != null && outputTokens != null
+        && Number.isFinite(inputUsdPer1mTokens) && Number.isFinite(outputUsdPer1mTokens)
       usage.onInteraction?.({
         stage: usage.stage,
         status: 'SUCCEEDED',
         provider: 'gemini',
         model_name: model,
         prompt_version: usage.promptVersion,
-        input_tokens: tokenCount(response, 'promptTokenCount', 'prompt_token_count'),
-        output_tokens: tokenCount(response, 'candidatesTokenCount', 'candidates_token_count'),
+        input_tokens: inputTokens,
+        output_tokens: outputTokens,
         latency_ms: Math.max(0, Date.now() - startedAt),
-        cost_usd: null,
+        cost_usd: priced ? (inputTokens * inputUsdPer1mTokens + outputTokens * outputUsdPer1mTokens) / 1000000 : null,
       })
       return response
     } catch (error) {

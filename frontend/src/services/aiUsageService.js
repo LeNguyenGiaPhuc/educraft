@@ -1,13 +1,16 @@
 import { apiClient } from './apiClient.js'
 
 export function createAiUsageService({ api = apiClient } = {}) {
-  let pending
+  const pending = new Map()
   return {
-    getSummary() {
+    getSummary(filters = {}) {
       // Share concurrent loads, including StrictMode effect replay; allow later refreshes.
-      pending ??= Promise.resolve().then(() => api.get('/api/admin/ai-usage'))
-        .finally(() => { pending = undefined })
-      return pending
+      const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value))
+      const suffix = query.size ? `?${query}` : ''
+      if (!pending.has(suffix)) pending.set(suffix, Promise.resolve()
+        .then(() => api.get(`/api/admin/ai-usage${suffix}`))
+        .finally(() => { pending.delete(suffix) }))
+      return pending.get(suffix)
     },
   }
 }

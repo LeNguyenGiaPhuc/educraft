@@ -19,3 +19,7 @@ test('Vietnamese name/code/file search preserves selected ID outside results; pa
   assert.equal(buildSubmissionArchive({ submissions:data,query:'trang-999.png' }).items[0].id,'attempt-999')
   assert.equal(buildSubmissionArchive({ submissions:data,query:'không có' }).items.length,0)
 })
+test('finds the displayed Lần 1 attempt label', () => {
+  const found = buildSubmissionArchive({ submissions: rows(3), query: 'Lần 1' })
+  assert.deepEqual(found.items.map(row => row.id), ['attempt-0'])
+})

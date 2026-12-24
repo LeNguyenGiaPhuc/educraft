@@ -90,6 +90,7 @@ export function ReferenceEditor({ editor, onCancel, onFileChange, onSubmit }) {
 
 export function ReferenceCard({ assignment, references = [], onChanged }) {
   const readOnly = assignment.classStatus === 'ARCHIVED'
+  const atLimit = references.length >= 4
   const [editor, dispatchEditor] = useReducer(
     referenceEditorReducer,
     undefined,
@@ -253,14 +254,14 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
         </div>
       )}
 
-      {!readOnly && editor.mode === 'add' ? (
+      {!readOnly && !atLimit && editor.mode === 'add' ? (
         <ReferenceEditor
           editor={editor}
           onCancel={() => dispatchEditor({ type: 'CLOSE' })}
           onFileChange={handleFileChange}
           onSubmit={handleSave}
         />
-      ) : !readOnly ? (
+      ) : !readOnly && !atLimit ? (
         <button
           className="button button-outline reference-add-button teacher-reference-add-button"
           onClick={() => dispatchEditor({ type: 'OPEN_ADD' })}
@@ -269,6 +270,7 @@ export function ReferenceCard({ assignment, references = [], onChanged }) {
           + Thêm bài mẫu
         </button>
       ) : null}
+      {!readOnly && atLimit && <p role="status">Đã đủ 4 ảnh bài mẫu. Có thể thay hoặc xóa ảnh hiện có.</p>}
     </section>
   )
 }

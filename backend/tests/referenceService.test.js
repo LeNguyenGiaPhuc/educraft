@@ -256,6 +256,21 @@ test('separate uploads append metadata records without updating existing referen
   assert.equal(metadataWrites[1].value.storage_path, `${assignmentId}/second.png`)
 })
 
+test('fifth reference is rejected before storage upload', async () => {
+  const storageService = createStorageService()
+  const supabase = { from(table) {
+    assert.equal(table, 'reference_files')
+    return {
+      select() { return this }, eq() { return this },
+      then(resolve) { resolve({ data: [1, 2, 3, 4].map(id => ({ id })), error: null }) },
+    }
+  } }
+  const service = createReferenceService({ assignmentService: createAssignmentService(), storageService })
+  await assert.rejects(service.uploadReference(teacherAuth(supabase), assignmentId, { name: 'fifth.png' }),
+    error => error.code === 'REFERENCE_LIMIT_REACHED' && error.status === 409)
+  assert.equal(storageService.uploadCalls.length, 0)
+})
+
 test('reference upload repairs mojibake metadata without changing valid names', async (context) => {
   const cases = [
     ['mojibake Vietnamese', mojibakeVietnameseFilename, 'bài mẫu đối chiếu.jpg'],

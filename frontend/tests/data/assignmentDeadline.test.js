@@ -75,3 +75,11 @@ test('formats student deadlines from the canonical value in the school timezone'
   assert.match(formatted, /18\/9\/26/)
   assert.match(formatted, /UTC\+07:00/)
 })
+
+test('accepts microsecond precision and short UTC offset from database timestamps', () => {
+  const micro = '2026-12-25T10:00:00.123456+00:00'
+  const short = '2026-12-25T10:00:00+00'
+  assert.match(formatAssignmentDeadline({ dueAt: micro }), /17:00/)
+  assert.equal(toTeacherDeadlineInput(short), '2026-12-25T17:00')
+  assert.equal(getAssignmentAvailability({ dueAt: micro }, Date.parse('2026-12-25T09:59:00Z')).isOpen, true)
+})

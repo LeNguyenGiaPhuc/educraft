@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { submissionService } from '../../services/submissionService.js'
+import { prepareResultCorrection } from '../../data/resultCorrection.js'
 import { finalStatusLabel } from './assignmentDetailView.js'
 
 export default function PublishedResultPanel({ submission, classStatus = 'ACTIVE', onReviewed }) {
   const result = submission.publishedResult
   const canCreateManual = !result && classStatus !== 'ARCHIVED' && submission.aiJob?.status === 'FAILED'
   const [editing, setEditing] = useState(false)
+  const editVersion = useRef(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [duplicateEvidence, setDuplicateEvidence] = useState(null)
   const [evidenceError, setEvidenceError] = useState('')
   const [form, setForm] = useState(() => ({
@@ -19,16 +22,20 @@ export default function PublishedResultPanel({ submission, classStatus = 'ACTIVE
   async function save(event) {
     event.preventDefault()
     if (saving) return
+    const { errors, payload } = prepareResultCorrection(form, {
+      expectedVersion: editVersion.current, hasPublishedResult: Boolean(result),
+    })
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) return
     setSaving(true); setError('')
     try {
-      const input = { ...form, coverage_score: Number(form.coverage_score) }
       if (result) {
-        await submissionService.correctResult(submission.id, { ...input, expected_version: result.version })
+        await submissionService.correctResult(submission.id, payload)
       } else {
         const manualInput = {
-          final_status: input.final_status,
-          coverage_score: input.coverage_score,
-          feedback: input.feedback,
+          final_status: payload.final_status,
+          coverage_score: payload.coverage_score,
+          feedback: payload.feedback,
         }
         await submissionService.createManualResult(submission.id, manualInput)
       }
@@ -46,6 +53,7 @@ export default function PublishedResultPanel({ submission, classStatus = 'ACTIVE
   }
 
   function beginEdit() {
+    editVersion.current = result?.version ?? null
     setForm(result ? {
       final_status: result.final_status,
       coverage_score: result.coverage_score,
@@ -53,6 +61,7 @@ export default function PublishedResultPanel({ submission, classStatus = 'ACTIVE
       reason: '',
     } : { final_status: 'NEEDS_COMPLETION', coverage_score: 0, feedback: '', reason: '' })
     setError('')
+    setFieldErrors({})
     setEditing(true)
   }
 
@@ -93,11 +102,14 @@ export default function PublishedResultPanel({ submission, classStatus = 'ACTIVE
           <option value="COMPLETED">Hoàn thành</option><option value="NEEDS_COMPLETION">Cần bổ sung</option>
         </select></div>
       <div className="tk-review-field"><label htmlFor="correct-score">Độ bao phủ (%)</label>
-        <input id="correct-score" type="number" min="0" max="100" step="0.01" required value={form.coverage_score} onChange={event => setForm(current => ({ ...current, coverage_score: event.target.value }))} /></div>
+        <input id="correct-score" type="number" min="0" max="100" step="0.01" required aria-invalid={Boolean(fieldErrors.coverage_score)} value={form.coverage_score} onChange={event => setForm(current => ({ ...current, coverage_score: event.target.value }))} />
+        {fieldErrors.coverage_score && <p role="alert">{fieldErrors.coverage_score}</p>}</div>
       <div className="tk-review-field"><label htmlFor="correct-feedback">Nhận xét</label>
-        <textarea id="correct-feedback" required maxLength="2000" value={form.feedback} onChange={event => setForm(current => ({ ...current, feedback: event.target.value }))} /></div>
+        <textarea id="correct-feedback" required maxLength="2000" aria-invalid={Boolean(fieldErrors.feedback)} value={form.feedback} onChange={event => setForm(current => ({ ...current, feedback: event.target.value }))} />
+        {fieldErrors.feedback && <p role="alert">{fieldErrors.feedback}</p>}</div>
       {result && <div className="tk-review-field"><label htmlFor="correct-reason">Lý do sửa</label>
-        <textarea id="correct-reason" required maxLength="500" value={form.reason} onChange={event => setForm(current => ({ ...current, reason: event.target.value }))} /></div>}
+        <textarea id="correct-reason" required maxLength="500" aria-invalid={Boolean(fieldErrors.reason)} value={form.reason} onChange={event => setForm(current => ({ ...current, reason: event.target.value }))} />
+        {fieldErrors.reason && <p role="alert">{fieldErrors.reason}</p>}</div>}
       {error && <p role="alert">{error}</p>}
       <div className="tk-folio-actions">
         <button className="tk-secondary-action" type="button" disabled={saving} onClick={() => setEditing(false)}>Hủy</button>

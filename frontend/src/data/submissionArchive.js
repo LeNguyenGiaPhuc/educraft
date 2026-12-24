@@ -4,7 +4,7 @@ export const SUBMISSION_PAGE_SIZE = 30
 export function buildSubmissionArchive({ submissions = [], query = '', page = 1, selectedId } = {}) {
   const needle = normalizeTeacherSearch(query)
   const matches = submissions.filter(row => {
-    const text = [row.studentName, row.studentCode, row.attemptNumber, row.fileName].join(' ')
+    const text = [row.studentName, row.studentCode, row.attemptNumber, `Lần ${row.attemptNumber}`, row.fileName].join(' ')
     return !needle || normalizeTeacherSearch(text).includes(needle)
   })
   const pageCount = Math.max(1, Math.ceil(matches.length / SUBMISSION_PAGE_SIZE))
