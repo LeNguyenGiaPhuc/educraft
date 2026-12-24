@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import request from 'supertest'
+import { validImages } from './fixtures/images.js'
 
 import { createApp } from '../src/app.js'
 import {
@@ -10,11 +11,7 @@ import {
 } from '../src/modules/storage/imageUpload.js'
 
 const frontendOrigin = 'http://localhost:5173'
-const signatures = {
-  'image/jpeg': Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-  'image/png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  'image/webp': Buffer.from('RIFF0000WEBP'),
-}
+const signatures = validImages
 
 function buildUploadApp() {
   return createApp({
@@ -44,6 +41,19 @@ test('required image upload accepts JPEG, PNG, and WebP signatures', async () =>
     assert.equal(response.body.data.mimeType, mimeType)
     assert.equal(response.body.data.sizeBytes, buffer.length)
   }
+})
+
+test('truncated PNG and whitespace-only filename are rejected before storage', async () => {
+  const truncated = await request(buildUploadApp()).post('/api/upload').set('Origin', frontendOrigin)
+    .attach('file', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x41, 0x41, 0x41, 0x41]),
+      { filename: 'truncated.png', contentType: 'image/png' })
+  assert.equal(truncated.status, 400)
+  assert.equal(truncated.body.error.code, 'INVALID_IMAGE_CONTENT')
+
+  const unnamed = await request(buildUploadApp()).post('/api/upload').set('Origin', frontendOrigin)
+    .attach('file', signatures['image/png'], { filename: '   ', contentType: 'image/png' })
+  assert.equal(unnamed.status, 400)
+  assert.equal(unnamed.body.error.code, 'INVALID_IMAGE_FILENAME')
 })
 
 test('an image exactly at the 5 MB limit is accepted', async () => {

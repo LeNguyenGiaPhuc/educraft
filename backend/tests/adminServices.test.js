@@ -378,6 +378,37 @@ test('import creates Auth users then uses one transactional RPC for profiles and
   assert.equal(result.memberships.length, 1)
 })
 
+test('mixed import reports skipped members without exposing Auth user IDs', async () => {
+  const userClient = createClient({
+    plans: {
+      classes: [{ data: { id: classId }, error: null }],
+      profiles: [{ data: [{ id: studentId, email: 'old@example.com', role: 'STUDENT', full_name: 'Old Student' }], error: null }],
+      class_members: [{ data: [{ student_id: studentId, student_number: '01' }], error: null }],
+    },
+    rpcResult: { data: { created: 1, assigned: 0, skipped: 0, memberships: [] }, error: null },
+  })
+  const adminClient = createClient({ authAdmin: { async createUser() { return { data: { user: { id: teacherId } }, error: null } } } })
+  const result = await createClassService({ adminClient }).importStudents(adminAuth(userClient), classId, {
+    students: [
+      { studentNumber: '01', name: 'Old Student', email: 'old@example.com' },
+      { studentNumber: '2', name: 'New Student', email: 'new@example.com' },
+    ],
+  })
+  assert.equal(result.skipped, 1)
+  assert.equal(Object.hasOwn(result, 'authUserIds'), false)
+})
+
+test('import rejects STT with the same numeric value as an existing member', async () => {
+  const userClient = createClient({ plans: {
+    classes: [{ data: { id: classId }, error: null }],
+    profiles: [{ data: [], error: null }],
+    class_members: [{ data: [{ student_id: studentId, student_number: '01' }], error: null }],
+  } })
+  await assert.rejects(createClassService().importStudents(adminAuth(userClient), classId, {
+    students: [{ studentNumber: '1', name: 'New Student', email: 'new@example.com' }],
+  }), (error) => error instanceof AppError && error.code === 'STUDENT_NUMBER_CONFLICT')
+})
+
 test('import rolls back every Auth user when the transactional RPC fails', async () => {
   const userClient = createClient({
     plans: {
@@ -496,6 +527,18 @@ test('class creation rejects a teacher that is not active', async () => {
     }),
     (error) => error instanceof AppError && error.code === 'TEACHER_NOT_ACTIVE',
   )
+})
+
+test('editing class details keeps an unchanged locked teacher assignment', async () => {
+  const userClient = createClient({ plans: { classes: [
+    { data: { id: classId, teacher_id: teacherId }, error: null },
+    { data: { id: classId, teacher_id: teacherId, subject: 'History' }, error: null },
+  ] } })
+  const result = await createClassService().updateClass(adminAuth(userClient), classId, {
+    teacher_id: teacherId, subject: 'History',
+  })
+  assert.equal(result.subject, 'History')
+  assert.equal(userClient.calls.some((call) => call.method === 'select' && call.args[0] === 'id,role,status'), false)
 })
 
 test('class deletion refuses an existing assignment without removing any data', async () => {

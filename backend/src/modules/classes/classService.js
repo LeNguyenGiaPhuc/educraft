@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 import { AppError } from '../../common/errors.js'
+import { canonicalStudentNumber, sortMembersByStudentNumber } from './studentNumber.js'
 
 const CLASS_COLUMNS = [
   'id',
@@ -231,7 +232,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         .order('student_number', { ascending: true })
 
       if (result.error) throw result.error
-      return (result.data ?? []).map((member) => ({
+      return sortMembersByStudentNumber(result.data).map((member) => ({
         id: member.student_id,
         email: member.student?.email ?? null,
         username: member.student?.username ?? null,
@@ -278,11 +279,11 @@ export function createClassService({ adminClient, storageService } = {}) {
     async updateClass(auth, classId, input) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      const classroom = await ensureClassExists(supabase, classId)
       if (input.code) {
         await ensureClassCodeUnique(supabase, input.code, classId)
       }
-      if (Object.hasOwn(input, 'teacher_id')) {
+      if (Object.hasOwn(input, 'teacher_id') && input.teacher_id !== classroom.teacher_id) {
         await ensureTeacher(supabase, input.teacher_id)
       }
 
@@ -396,11 +397,10 @@ export function createClassService({ adminClient, storageService } = {}) {
         .from('class_members')
         .select('class_id,student_number')
         .eq('class_id', classId)
-        .eq('student_number', input.student_number)
-        .maybeSingle()
 
       if (studentNumberResult.error) throw studentNumberResult.error
-      if (studentNumberResult.data) {
+      const studentNumber = canonicalStudentNumber(input.student_number)
+      if ((studentNumberResult.data ?? []).some((member) => canonicalStudentNumber(member.student_number) === studentNumber)) {
         throw new AppError(409, 'STUDENT_NUMBER_CONFLICT', 'Số thứ tự học sinh đã tồn tại trong lớp.')
       }
 
@@ -409,7 +409,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         .insert({
           class_id: classId,
           student_id: input.student_id,
-          student_number: input.student_number.trim(),
+          student_number: studentNumber,
         })
         .select('class_id,student_id,student_number,joined_at')
         .single()
@@ -452,7 +452,7 @@ export function createClassService({ adminClient, storageService } = {}) {
       await ensureClassExists(supabase, classId)
 
       const normalizedRows = input.students.map((row, index) => ({
-        studentNumber: String(row.studentNumber ?? '').trim(),
+        studentNumber: canonicalStudentNumber(row.studentNumber),
         name: String(row.name ?? '').trim(),
         email: String(row.email ?? '').trim().toLowerCase(),
         rowNumber: row.rowNumber ?? index + 2,
@@ -466,7 +466,7 @@ export function createClassService({ adminClient, storageService } = {}) {
           invalidRows.push({ email: row.email, rowNumber: row.rowNumber, error: 'STUDENT_NUMBER_INVALID' })
           continue
         }
-        if (!row.name || row.name.length > 120) {
+        if (!row.name || row.name.length > 120 || /^[=+@-]/.test(row.name)) {
           invalidRows.push({ email: row.email, rowNumber: row.rowNumber, error: 'NAME_INVALID' })
           continue
         }
@@ -502,7 +502,7 @@ export function createClassService({ adminClient, storageService } = {}) {
 
       const profilesByEmail = new Map((profileResult.data ?? []).map((profile) => [profile.email.toLowerCase(), profile]))
       const membersByStudent = new Map((memberResult.data ?? []).map((member) => [member.student_id, member]))
-      const usedNumbers = new Set((memberResult.data ?? []).map((member) => member.student_number))
+      const usedNumbers = new Set((memberResult.data ?? []).map((member) => canonicalStudentNumber(member.student_number)))
       const newRows = []
       const rowsToAssign = []
       let skipped = 0
@@ -552,7 +552,7 @@ export function createClassService({ adminClient, storageService } = {}) {
         }
 
         if (rowsToAssign.length === 0) {
-          return { created: 0, assigned: 0, skipped, memberships: [], authUserIds: [] }
+          return { created: 0, assigned: 0, skipped, memberships: [] }
         }
 
         let rpcResult
@@ -574,9 +574,8 @@ export function createClassService({ adminClient, storageService } = {}) {
         return {
           created: rpcResult.data?.created ?? newRows.length,
           assigned: rpcResult.data?.assigned ?? rowsToAssign.length - newRows.length,
-          skipped: rpcResult.data?.skipped ?? skipped,
+          skipped: skipped + (rpcResult.data?.skipped ?? 0),
           memberships: rpcResult.data?.memberships ?? [],
-          authUserIds: createdAuthUserIds,
         }
       } catch (error) {
         await rollbackAuthUsers(createdAuthUserIds)

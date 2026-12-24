@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { getFinalReviewStatusLabel, validateSubmissionForm } from '../../src/data/submissionValidation.js'
+import { getFinalReviewStatusLabel, validateSubmissionFileContents, validateSubmissionForm } from '../../src/data/submissionValidation.js'
 
 test('final review status labels are consistently presented in Vietnamese', () => {
   assert.equal(getFinalReviewStatusLabel('completed'), 'Hoàn thành')
@@ -15,5 +15,12 @@ test('multi-image validation rejects an oversized page anywhere in the selection
     { name: 'one.png', size: 10 },
     { name: 'two.png', size: 5 * 1024 * 1024 + 1 },
   ] })
-  assert.match(errors.file, /5 MB/)
+  assert.match(errors.file, /5 MiB/)
+})
+
+test('fake image is rejected before upload session creation', async () => {
+  assert.match(validateSubmissionForm({ files: [{ name: 'fake.png', type: 'text/plain', size: 12 }] }).file, /không phải ảnh/)
+  const fake = new Blob(['not a PNG'], { type: 'image/png' })
+  fake.name = 'fake.png'
+  assert.match((await validateSubmissionFileContents([fake])).file, /không phải ảnh/)
 })

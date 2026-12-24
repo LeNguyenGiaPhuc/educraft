@@ -10,6 +10,12 @@ test('class search uses only loaded code/subject, handles Vietnamese, and retain
   assert.equal(buildStudentArchive({ classes: rows, classQuery: 'học kỳ' }).classes.matchCount, 0)
 })
 
+test('search collapses repeated spaces before comparing titles', () => {
+  const view = buildStudentArchive({ classes: [{ id: 'a', code: '11A', assignments: [{ id: 'x', title: 'Bài tập Địa Lí' }] }],
+    assignmentQuery: 'bai  tap', selectedId: 'a' })
+  assert.deepEqual(view.assignments.items.map((row) => row.id), ['x'])
+})
+
 test('all stress sizes preserve API order and make every loaded class reachable in pages of 20', () => {
   for (const count of [0, 1, 3, 12, 50, 125]) {
     const rows = Array.from({ length: count }, (_, i) => ({ id: `class-${i}`, code: 'Trùng tên', subject: 'Lịch sử', assignments: [] }))

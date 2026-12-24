@@ -112,7 +112,7 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
             total: result.rows.length,
           },
           errors: validationErrors,
-          warnings: [],
+          warnings: result.warnings ?? [],
           entries,
         }
       }

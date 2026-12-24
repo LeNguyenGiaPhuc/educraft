@@ -1,6 +1,6 @@
 import { validateStudentRows } from './studentValidation.js'
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_PATTERN = /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 function normalizeHeader(value) {
   return String(value ?? '')
@@ -97,7 +97,7 @@ function normalizeStudentNumber(value) {
     return normalized
   }
 
-  return String(Number(normalized))
+  return normalized.replace(/^0+(?=\d)/, '')
 }
 
 function validateRosterRows(rows = []) {
@@ -107,7 +107,7 @@ function validateRosterRows(rows = []) {
   const seenEmails = new Set()
 
   rows.forEach((row, index) => {
-    const studentNumber = String(row.studentNumber ?? '').trim()
+    const studentNumber = normalizeStudentNumber(row.studentNumber)
     const name = String(row.name ?? '').trim()
     const email = normalizeEmail(row.email)
     const rowNumber = Number(row.rowNumber) || index + 2
@@ -123,17 +123,23 @@ function validateRosterRows(rows = []) {
       rowErrors.push('STT là bắt buộc.')
     } else if (!/^\d+$/.test(studentNumber) || Number(studentNumber) < 1) {
       rowErrors.push('STT phải là số nguyên dương.')
+    } else if (studentNumber.length > 20) {
+      rowErrors.push('STT không được vượt quá 20 ký tự.')
     } else if (seenNumbers.has(numberKey)) {
       rowErrors.push(`STT ${studentNumber} bị trùng trong file.`)
     }
 
     if (!name) {
       rowErrors.push('Họ và tên là bắt buộc.')
+    } else if (name.length > 120) {
+      rowErrors.push('Họ và tên không được vượt quá 120 ký tự.')
+    } else if (/^[=+@-]/.test(name)) {
+      rowErrors.push('Họ và tên không được bắt đầu bằng công thức Excel.')
     }
 
     if (!email) {
       rowErrors.push('Email là bắt buộc.')
-    } else if (!EMAIL_PATTERN.test(email)) {
+    } else if (!EMAIL_PATTERN.test(email) || email.includes('..')) {
       rowErrors.push('Email không hợp lệ.')
     } else if (seenEmails.has(email)) {
       rowErrors.push(`Email ${email} bị trùng trong file.`)
@@ -149,17 +155,20 @@ function validateRosterRows(rows = []) {
     normalizedRows.push({ studentNumber, name, email, rowNumber })
   })
 
+  if (normalizedRows.length > 100) {
+    errors.push({ rowNumber: 1, message: 'Mỗi lần chỉ được import tối đa 100 học sinh.' })
+  }
   return { rows: normalizedRows, errors }
 }
 
 export function planRosterImport(rows, students = []) {
   const memberEmails = new Set(students.map((student) => String(student.email ?? '').trim().toLowerCase()))
-  const usedNumbers = new Set(students.map((student) => String(student.student_number)))
+  const usedNumbers = new Set(students.map((student) => normalizeStudentNumber(student.student_number)))
   const errors = []
   const entries = rows.map((row) => {
     const kind = memberEmails.has(row.email)
       ? 'skip'
-      : usedNumbers.has(row.studentNumber) ? 'conflict' : 'ready'
+      : usedNumbers.has(normalizeStudentNumber(row.studentNumber)) ? 'conflict' : 'ready'
     if (kind === 'conflict') {
       errors.push({ rowNumber: row.rowNumber, message: 'Số thứ tự học sinh đã tồn tại trong lớp.' })
     }
@@ -176,7 +185,15 @@ export async function readStudentExcel(file) {
   }
 
   const XLSX = await import('xlsx')
-  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' })
+  let workbook
+  try {
+    const bytes = await file.arrayBuffer()
+    const header = new Uint8Array(bytes)
+    if (header[0] !== 0x50 || header[1] !== 0x4b) throw new Error('Invalid XLSX container')
+    workbook = XLSX.read(bytes, { type: 'array' })
+  } catch {
+    throw new Error('Không thể đọc file Excel. Hãy chọn file .xlsx hợp lệ.')
+  }
   const firstSheetName = workbook.SheetNames[0]
 
   if (!firstSheetName) {
@@ -186,10 +203,25 @@ export async function readStudentExcel(file) {
     }
   }
 
-  const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName], {
+  const sheet = workbook.Sheets[firstSheetName]
+  const rows = XLSX.utils.sheet_to_json(sheet, {
     header: 1,
     defval: '',
   })
 
-  return parseStudentRows(rows)
+  const result = parseStudentRows(rows)
+  const range = sheet['!ref'] ? XLSX.utils.decode_range(sheet['!ref']) : null
+  if (range) {
+    for (let row = range.s.r + 1; row <= range.e.r; row += 1) {
+      for (let col = range.s.c; col <= range.e.c; col += 1) {
+        if (sheet[XLSX.utils.encode_cell({ r: row, c: col })]?.f) {
+          result.errors.push({ rowNumber: row + 1, message: 'File chứa công thức Excel; hãy thay bằng giá trị văn bản.' })
+        }
+      }
+    }
+  }
+  if (workbook.SheetNames.length > 1) {
+    result.warnings = [{ rowNumber: 1, message: 'Chỉ sheet đầu tiên được import; các sheet còn lại sẽ bị bỏ qua.' }]
+  }
+  return result
 }

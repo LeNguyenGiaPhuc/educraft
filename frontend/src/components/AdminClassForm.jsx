@@ -79,7 +79,9 @@ function AdminClassForm({ initialClass = null, teachers = [], onCancel, onSaved 
             <FormField label="Giáo viên phụ trách" error={errors.teacherId}>
               <select value={form.teacherId} onChange={(event) => updateField('teacherId', event.target.value)}>
                 <option value="">Chưa phân công</option>
-                {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.full_name ?? teacher.name}</option>)}
+                {teachers.filter((teacher) => teacher.status === 'ACTIVE' || (isEdit && teacher.id === initialClass.teacher_id)).map((teacher) => (
+                  <option key={teacher.id} value={teacher.id}>{teacher.full_name ?? teacher.name}{teacher.status !== 'ACTIVE' ? ` (${teacher.status})` : ''}</option>
+                ))}
               </select>
             </FormField>
 

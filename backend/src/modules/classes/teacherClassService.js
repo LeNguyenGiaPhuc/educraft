@@ -1,4 +1,5 @@
 import { AppError } from '../../common/errors.js'
+import { sortMembersByStudentNumber } from './studentNumber.js'
 
 const CLASS_COLUMNS = [
   'id',
@@ -180,7 +181,7 @@ export function createTeacherClassService() {
         ...classroom,
         student_count: membersResult.data?.length ?? 0,
         assignment_count: assignments.length,
-        students: (membersResult.data ?? []).map((member) => mapStudent(member, latestByStudent.get(member.student_id), assignmentsById)),
+        students: sortMembersByStudentNumber(membersResult.data).map((member) => mapStudent(member, latestByStudent.get(member.student_id), assignmentsById)),
       }
     },
   }
