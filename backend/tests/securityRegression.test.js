@@ -28,6 +28,19 @@ test('auth rate limiting returns 429', async () => {
   assert.equal(response.body.error.code, 'RATE_LIMITED')
 })
 
+test('one trusted proxy separates clients and ignores spoofed earlier addresses', async () => {
+  const app = createApp({ trustProxy: 1 })
+  let response
+  for (let i = 0; i < 30; i++) {
+    response = await request(app).get('/api/auth/unknown').set('X-Forwarded-For', `192.0.2.${i + 1}, 198.51.100.10`)
+  }
+  assert.notEqual(response.status, 429)
+  response = await request(app).get('/api/auth/unknown').set('X-Forwarded-For', '192.0.2.99, 198.51.100.10')
+  assert.equal(response.status, 429)
+  response = await request(app).get('/api/auth/unknown').set('X-Forwarded-For', '198.51.100.11')
+  assert.notEqual(response.status, 429)
+})
+
 test('search rejects PostgREST operators and wildcard input', () => {
   for (const value of ['zzz,full_name.ilike.%admin%', '%', '*', 'x(y)', 'x"y']) {
     assert.throws(() => searchFilter(['username'], value), error => error.code === 'INVALID_SEARCH')

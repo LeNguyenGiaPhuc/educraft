@@ -13,9 +13,11 @@ export function createApp({
   frontendOrigin = 'http://localhost:5173',
   registerRoutes = () => {},
   logger = console,
+  trustProxy = false,
 } = {}) {
   const app = express()
 
+  app.set('trust proxy', trustProxy)
   app.disable('x-powered-by')
   app.use(helmet())
   app.use('/api', (_request, response, next) => {
