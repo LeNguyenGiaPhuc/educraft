@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-function PageErrorState({ kicker, title, message, returnTo = '/', standalone = false }) {
+function PageErrorState({ kicker, title, message, returnTo = '/', returnLabel = 'Về tổng quan', standalone = false }) {
   return (
     <main className={standalone ? 'page-content kf-common-page kf-common-error' : 'page-content'}>
       <div className="page-container">
@@ -9,7 +9,7 @@ function PageErrorState({ kicker, title, message, returnTo = '/', standalone = f
           <h1>{title}</h1>
           <p>{message}</p>
           <Link className="button button-primary" to={returnTo}>
-            Về tổng quan
+            {returnLabel}
           </Link>
         </section>
       </div>

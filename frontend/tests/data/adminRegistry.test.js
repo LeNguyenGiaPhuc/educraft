@@ -13,10 +13,10 @@ test('loaded pages preserve API order and every distinct ID across large dataset
     assert.ok(pageRegistry(rows,999,25).items.length<=25)
   }
 })
-test('Vietnamese search uses only approved fields; role and class filters keep backend IDs',()=>{
+test('Vietnamese account search includes email; role and class filters keep backend IDs',()=>{
  const rows=[{id:'a',username:'hocsinh',name:'Đặng Ánh',role:'STUDENT',classes:[{id:'c'}],email:'secret-match'},{id:'b',username:'hocsinh2',name:'Đặng Ánh',role:'TEACHER',classes:[]}]
  assert.deepEqual(filterAdminAccounts(rows,{query:'DANG ANH',role:'STUDENT',classId:'c'}).map(r=>r.id),['a'])
- assert.equal(filterAdminAccounts(rows,{query:'secret-match'}).length,0)
+ assert.equal(filterAdminAccounts(rows,{query:'secret-match'}).length,1)
  assert.deepEqual(searchRegistry(rows,'dang', ['username','name']).map(r=>r.id),['a','b'])
 })
 test('field errors map code/teacher_id/full_name to actual controls without dropping summary',()=>{

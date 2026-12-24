@@ -37,7 +37,7 @@ export function createAuthController({ authService, frontendOrigin, nodeEnv }) {
 
     async logout(request, response) {
       noStore(response)
-      await authService.logout(request.cookies[ACCESS_COOKIE])
+      await authService.logout(request.cookies[ACCESS_COOKIE], request.cookies[REFRESH_COOKIE])
       clearAuthCookies(response, nodeEnv)
       return response.status(204).end()
     },

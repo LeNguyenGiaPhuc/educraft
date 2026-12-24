@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 import { AppError } from '../../common/errors.js'
+import { searchFilter } from '../../common/searchFilter.js'
 
 const ACCOUNT_COLUMNS = [
   'id',
@@ -189,8 +190,18 @@ export function createAccountService({ adminClient } = {}) {
   }
 
   function mapProfileError(error) {
-    if (error?.code === '23505' || error?.message?.includes('profiles_email_unique')) {
-      return new AppError(409, 'ACCOUNT_EMAIL_CONFLICT', 'Email đã được sử dụng.')
+    const constraint = `${error?.constraint ?? ''} ${error?.message ?? ''} ${error?.details ?? ''}`.toLowerCase()
+    if (error?.code === '23505' || constraint.includes('profiles_') && constraint.includes('unique')) {
+      if (constraint.includes('username')) {
+        return new AppError(409, 'ACCOUNT_USERNAME_CONFLICT', 'Tên tài khoản đã được sử dụng.', { username: 'Tên tài khoản đã được sử dụng.' })
+      }
+      if (constraint.includes('student_code')) {
+        return new AppError(409, 'ACCOUNT_STUDENT_CODE_CONFLICT', 'Mã học sinh đã được sử dụng.', { student_code: 'Mã học sinh đã được sử dụng.' })
+      }
+      if (constraint.includes('email')) {
+        return new AppError(409, 'ACCOUNT_EMAIL_CONFLICT', 'Email đã được sử dụng.', { email: 'Email đã được sử dụng.' })
+      }
+      return new AppError(409, 'ACCOUNT_CONFLICT', 'Thông tin tài khoản đã được sử dụng.')
     }
     return error
   }
@@ -274,7 +285,7 @@ export function createAccountService({ adminClient } = {}) {
         .select(ACCOUNT_COLUMNS)
 
       if (query.search) {
-        request = request.or(`username.ilike.%${query.search}%, full_name.ilike.%${query.search}%, email.ilike.%${query.search}%`)
+        request = request.or(searchFilter(['username', 'full_name', 'email'], query.search))
       }
       if (query.role) {
         request = request.eq('role', query.role)
@@ -299,7 +310,7 @@ export function createAccountService({ adminClient } = {}) {
       const supabase = auth.supabase
       const writeClient = getWriteClient(auth)
       const normalizedEmail = await normalizeEmail(input.email)
-      const normalizedPassword = input.password?.trim()
+      const normalizedPassword = input.password
       const payload = {
         username: input.username.trim(),
         full_name: input.full_name.trim(),
@@ -341,8 +352,14 @@ export function createAccountService({ adminClient } = {}) {
       const supabase = auth.supabase
       const writeClient = getWriteClient(auth)
       const profile = await ensureAccountExists(supabase, accountId)
+      if (auth.profile.id === accountId && (
+        (input.status && input.status !== profile.status) ||
+        (input.role && input.role !== profile.role)
+      )) {
+        throw new AppError(409, 'CANNOT_CHANGE_SELF', 'Không thể đổi trạng thái hoặc vai trò của tài khoản đang đăng nhập.')
+      }
       const normalizedEmail = input.email ? await normalizeEmail(input.email) : null
-      const normalizedPassword = input.password?.trim()
+      const normalizedPassword = input.password
       const updatePayload = {}
 
       for (const key of Object.keys(input)) {
@@ -421,14 +438,17 @@ export function createAccountService({ adminClient } = {}) {
       await ensureAccountExists(supabase, accountId)
 
       const historyClient = getWriteClient(auth)
-      const [submissions, reviews] = await Promise.all([
+      const [submissions, reviews, classes, memberships] = await Promise.all([
         historyClient.from('submissions').select('id', { count: 'exact', head: true }).eq('student_id', accountId),
         historyClient.from('teacher_reviews').select('id', { count: 'exact', head: true }).eq('teacher_id', accountId),
+        historyClient.from('classes').select('id', { count: 'exact', head: true }).eq('teacher_id', accountId),
+        historyClient.from('class_members').select('class_id', { count: 'exact', head: true }).eq('student_id', accountId),
       ])
 
-      if (submissions.error) throw submissions.error
-      if (reviews.error) throw reviews.error
-      if ((submissions.count ?? 0) > 0 || (reviews.count ?? 0) > 0) {
+      for (const result of [submissions, reviews, classes, memberships]) {
+        if (result.error) throw result.error
+      }
+      if ([submissions, reviews, classes, memberships].some(result => (result.count ?? 0) > 0)) {
         throw new AppError(409, 'ACCOUNT_HAS_HISTORY', HISTORY_MESSAGE)
       }
 

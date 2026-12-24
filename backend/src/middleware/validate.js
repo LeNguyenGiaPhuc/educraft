@@ -5,7 +5,10 @@ function toFieldErrors(issues) {
 
   for (const issue of issues) {
     const name = issue.path.join('.') || 'request'
-    fields[name] ??= issue.message
+    const message = /^(Invalid |Too small:|Too big:|Expected |Unrecognized key)/u.test(issue.message)
+      ? 'Giá trị không hợp lệ. Vui lòng kiểm tra lại.'
+      : issue.message
+    fields[name] ??= message
   }
 
   return fields

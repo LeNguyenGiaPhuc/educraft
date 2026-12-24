@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+const usernameSchema = z.string().trim()
+  .min(1, 'Tên đăng nhập không được để trống.')
+  .max(50, 'Tên đăng nhập quá dài.')
+  .refine(value => !/\s/u.test(value), 'Tên đăng nhập không được chứa khoảng trắng.')
+
 export const accountIdParamsSchema = {
   params: z.object({
     accountId: z.string().uuid('ID không hợp lệ.'),
@@ -16,10 +21,10 @@ export const accountListQuerySchema = {
 
 export const createAccountSchema = {
   body: z.object({
-    username: z.string().trim().min(1, 'Tên đăng nhập không được để trống.').max(50, 'Tên đăng nhập quá dài.'),
+    username: usernameSchema,
     full_name: z.string().trim().min(1, 'Họ tên không được để trống.').max(120, 'Họ tên quá dài.'),
     email: z.string().trim().toLowerCase().email('Email không hợp lệ.'),
-    password: z.string().trim().min(6, 'Mật khẩu phải có ít nhất 6 ký tự.').max(128, 'Mật khẩu quá dài.'),
+    password: z.string().min(6, 'Mật khẩu phải có ít nhất 6 ký tự.').max(128, 'Mật khẩu quá dài.').refine(value => value.trim().length > 0, 'Mật khẩu không được để trống.'),
     role: z.enum(['ADMIN', 'TEACHER', 'STUDENT'], { error: 'Vai trò không hợp lệ.' }),
     status: z.enum(['PENDING', 'ACTIVE', 'LOCKED'], { error: 'Trạng thái không hợp lệ.' }).default('PENDING'),
     student_code: z.string().trim().max(30).optional().nullable(),
@@ -29,10 +34,10 @@ export const createAccountSchema = {
 export const updateAccountSchema = {
   params: accountIdParamsSchema.params,
   body: z.object({
-    username: z.string().trim().min(1, 'Tên đăng nhập không được để trống.').max(50, 'Tên đăng nhập quá dài.').optional(),
+    username: usernameSchema.optional(),
     full_name: z.string().trim().min(1, 'Họ tên không được để trống.').max(120, 'Họ tên quá dài.').optional(),
     email: z.string().trim().toLowerCase().email('Email không hợp lệ.').optional(),
-    password: z.string().trim().min(6, 'Mật khẩu phải có ít nhất 6 ký tự.').max(128, 'Mật khẩu quá dài.').optional(),
+    password: z.string().min(6, 'Mật khẩu phải có ít nhất 6 ký tự.').max(128, 'Mật khẩu quá dài.').refine(value => value.trim().length > 0, 'Mật khẩu không được để trống.').optional(),
     role: z.enum(['ADMIN', 'TEACHER', 'STUDENT'], { error: 'Vai trò không hợp lệ.' }).optional(),
     status: z.enum(['PENDING', 'ACTIVE', 'LOCKED'], { error: 'Trạng thái không hợp lệ.' }).optional(),
     student_code: z.string().trim().max(30).optional().nullable(),

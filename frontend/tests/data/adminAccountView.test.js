@@ -9,6 +9,18 @@ import {
   sortAdminAccounts,
 } from '../../src/data/adminAccountView.js'
 
+test('searches email and combines account status with other filters', () => {
+  const accounts = [
+    normalizeAdminAccount({ id: '1', email: 'teacher@educraft.test', username: 't01', role: 'TEACHER', status: 'PENDING' }),
+    normalizeAdminAccount({ id: '2', email: 'teacher2@educraft.test', username: 't02', role: 'TEACHER', status: 'LOCKED' }),
+  ]
+  assert.deepEqual(filterAdminAccounts(accounts, {
+    query: 'TEACHER', role: 'TEACHER', status: 'pending',
+  }).map(account => account.id), ['1'])
+  assert.deepEqual(filterAdminAccounts(accounts, { query: 'teacher2@educraft.test', status: 'locked' })
+    .map(account => account.id), ['2'])
+})
+
 test('normalizes and displays classes returned by the account API', () => {
   const account = normalizeAdminAccount({
     id: 'student-1',

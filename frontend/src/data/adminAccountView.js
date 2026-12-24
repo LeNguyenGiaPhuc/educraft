@@ -34,17 +34,19 @@ export function getAccountClassLabel(account) {
   return account?.role === 'STUDENT' ? 'Chưa phân lớp' : 'Chưa gán'
 }
 
-export function filterAdminAccounts(accounts, { query = '', role = 'all', classId = 'all' } = {}) {
+export function filterAdminAccounts(accounts, { query = '', role = 'all', classId = 'all', status = 'all' } = {}) {
   const normalizedQuery = normalizeRegistryText(query)
 
   return accounts.filter((account) => {
     const matchesQuery = !normalizedQuery ||
       normalizeRegistryText(account.username).includes(normalizedQuery) ||
-      normalizeRegistryText(account.name).includes(normalizedQuery)
+      normalizeRegistryText(account.name).includes(normalizedQuery) ||
+      normalizeRegistryText(account.email).includes(normalizedQuery)
     const matchesRole = role === 'all' || account.role === role
     const matchesClass = classId === 'all' || account.classes.some((classroom) => classroom.id === classId)
 
-    return matchesQuery && matchesRole && matchesClass
+    const matchesStatus = status === 'all' || account.status === status.toLowerCase()
+    return matchesQuery && matchesRole && matchesClass && matchesStatus
   })
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useAdminScope, useRegistryPage } from '../components/admin/registryHooks.js'
 import RegistryPagination from '../components/admin/RegistryPagination.jsx'
@@ -22,6 +22,23 @@ function normalizeClass(item) {
     id: item.id,
     code: item.code ?? item.id,
   }
+}
+
+function validateAccountFields(form, editing = false) {
+  const errors = {}
+  const email = String(form.email ?? '').trim()
+  const username = String(form.username ?? '').trim()
+  const name = String(form.name ?? '').trim()
+  if (!email) errors.email = 'Email không được để trống.'
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Email không hợp lệ.'
+  if (!username) errors.username = 'Tên đăng nhập không được để trống.'
+  else if (username.length > 50) errors.username = 'Tên đăng nhập quá dài.'
+  else if (/\s/u.test(username)) errors.username = 'Tên đăng nhập không được chứa khoảng trắng.'
+  if (!name) errors.name = 'Họ tên không được để trống.'
+  else if (name.length > 120) errors.name = 'Họ tên quá dài.'
+  const passwordError = validateAccountPassword(form.password, { required: !editing })
+  if (passwordError) errors.password = passwordError
+  return errors
 }
 
 async function fetchAccountPageData() {
@@ -48,12 +65,9 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    setErrors({})
-
-    const passwordError = validateAccountPassword(form.password, { required: !initialForm?.id })
-    if (passwordError) {
-      setErrors({ password: passwordError })
-      setSubmitting(false)
+    const validationErrors = validateAccountFields(form, Boolean(initialForm?.id))
+    setErrors(validationErrors)
+    if (Object.keys(validationErrors).length) {
       return
     }
 
@@ -65,7 +79,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
     }
 
     if (form.password?.trim()) {
-      payload.password = form.password.trim()
+      payload.password = form.password
     }
 
     return scope.mutate('save', async () => {
@@ -173,32 +187,33 @@ function AdminAccountsPage() {
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('all')
   const [classId, setClassId] = useState('all')
+  const [status, setStatus] = useState('all')
   const [sortOrder, setSortOrder] = useState('default')
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [editingAccount, setEditingAccount] = useState(null)
   const [notice, setNotice] = useState('')
   const [accounts, setAccounts] = useState([])
   const [classes, setClasses] = useState([])
-  const currentUserRef = useRef(null)
+  const [currentUser, setCurrentUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   const loadData = useCallback(() => {
     return scope.read('load', fetchAccountPageData, {
-      success: ({accountRows,classRows,me}) => { setError(null); setAccounts(accountRows.map(normalizeAdminAccount)); setClasses(classRows.map(normalizeClass)); currentUserRef.current=me },
+      success: ({accountRows,classRows,me}) => { setError(null); setAccounts(accountRows.map(normalizeAdminAccount)); setClasses(classRows.map(normalizeClass)); setCurrentUser(me) },
       error: error => setError(error.message ?? 'Không thể tải dữ liệu.'),
       settled: () => setLoading(false),
     })
   }, [scope])
   useEffect(() => { void loadData() }, [loadData])
 
-  const filteredAccounts = filterAdminAccounts(accounts, { query, role, classId })
+  const filteredAccounts = filterAdminAccounts(accounts, { query, role, classId, status })
   const sortedAccounts = sortAdminAccounts(filteredAccounts, sortOrder)
 
   const page = useRegistryPage(
     sortedAccounts,
     25,
-    JSON.stringify([query, role, classId, sortOrder]),
+    JSON.stringify([query, role, classId, status, sortOrder]),
   )
 
   function openCreate() {
@@ -219,7 +234,7 @@ function AdminAccountsPage() {
   }
 
   async function handleToggle(account) {
-    if (account.id === currentUserRef.current?.id) {
+    if (account.id === currentUser?.id) {
       setNotice('Không thể khóa tài khoản đang đăng nhập.')
       return
     }
@@ -240,7 +255,7 @@ function AdminAccountsPage() {
   }
 
   async function handleDelete(account) {
-    if(account.id===currentUserRef.current?.id) {setNotice('Không thể xóa tài khoản đang đăng nhập.');return}
+    if(account.id===currentUser?.id) {setNotice('Không thể xóa tài khoản đang đăng nhập.');return}
     if(!window.confirm(`Bạn có chắc chắn muốn xóa tài khoản ${account.username} không?`))return
     return scope.mutate('account:'+account.id, async()=>{setBusyId(account.id);return adminAccountService.deleteAccount(account.id)}, {
       success: async()=>{setNotice(`Đã xóa tài khoản ${account.username}.`);await loadData()},
@@ -269,7 +284,7 @@ function AdminAccountsPage() {
         <div className="admin-filter-row">
           <label className="search-box">
             <span>Tìm kiếm</span>
-            <input value={query} placeholder="Tìm kiếm theo tên tài khoản hoặc họ tên..." onChange={(event) => setQuery(event.target.value)} />
+            <input value={query} placeholder="Tìm theo tên tài khoản, họ tên hoặc email..." onChange={(event) => setQuery(event.target.value)} />
           </label>
 
           <label className="search-box">
@@ -287,6 +302,15 @@ function AdminAccountsPage() {
             <select value={classId} onChange={(event) => setClassId(event.target.value)}>
               <option value="all">Tất cả lớp</option>
               {classes.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.code}</option>)}
+            </select>
+          </label>
+          <label className="search-box">
+            <span>Trạng thái</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ kích hoạt</option>
+              <option value="active">Hoạt động</option>
+              <option value="locked">Bị khóa</option>
             </select>
           </label>
         </div>
@@ -342,8 +366,8 @@ function AdminAccountsPage() {
                     <td data-label="Thao tác">
                       <div className="admin-table-actions">
                         <button className="button button-outline" type="button" disabled={busyId === account.id} onClick={() => openEdit(account)}>Chỉnh sửa</button>
-                        <button className="button button-ghost" type="button" disabled={busyId === account.id} onClick={() => handleToggle(account)}>{account.status === 'locked' || account.status === 'pending' ? 'Kích hoạt' : 'Khóa'}</button>
-                        <button className="button button-danger" type="button" disabled={busyId === account.id} onClick={() => handleDelete(account)}>Xóa</button>
+                        <button className="button button-ghost" type="button" disabled={busyId === account.id || currentUser?.id === account.id} onClick={() => handleToggle(account)}>{account.status === 'locked' || account.status === 'pending' ? 'Kích hoạt' : 'Khóa'}</button>
+                        <button className="button button-danger" type="button" disabled={busyId === account.id || currentUser?.id === account.id} onClick={() => handleDelete(account)}>Xóa</button>
                       </div>
                     </td>
                   </tr>
@@ -357,7 +381,7 @@ function AdminAccountsPage() {
 
       {showAccountForm && (
         <AccountForm
-          initialForm={editingAccount ? { email: editingAccount.email ?? '', username: editingAccount.username, password: '', name: editingAccount.name, role: editingAccount.role, id: editingAccount.id } : { email: '', username: '', name: '', password: '', role: ROLES.ADMIN, id: '' }}
+          initialForm={editingAccount ? { email: editingAccount.email ?? '', username: editingAccount.username, password: '', name: editingAccount.name, role: editingAccount.role, id: editingAccount.id } : { email: '', username: '', name: '', password: '', role: ROLES.STUDENT, id: '' }}
           onCancel={() => setShowAccountForm(false)}
           onSaved={handleSaved}
         />
