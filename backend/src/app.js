@@ -2,7 +2,7 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
-import { rateLimit } from 'express-rate-limit'
+import { installRateLimits } from './middleware/rateLimits.js'
 
 import { requestId } from './common/requestId.js'
 import { sendData } from './common/response.js'
@@ -14,6 +14,7 @@ export function createApp({
   registerRoutes = () => {},
   logger = console,
   trustProxy = false,
+  proxySecret,
 } = {}) {
   const app = express()
 
@@ -26,20 +27,7 @@ export function createApp({
   })
   app.use(requestId)
   app.use(cors({ origin: frontendOrigin, credentials: true }))
-  app.use('/api/auth', rateLimit({
-    windowMs: 60_000,
-    limit: 30,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    message: { error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' } },
-  }))
-  app.use('/api', rateLimit({
-    windowMs: 60_000,
-    limit: 300,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    message: { error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' } },
-  }))
+  installRateLimits(app, proxySecret)
   app.use(express.json({ limit: '1mb' }))
   app.use(cookieParser())
   app.use(createOriginGuard(frontendOrigin))

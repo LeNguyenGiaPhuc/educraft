@@ -8,6 +8,7 @@ const config = loadEnv()
 const dependencies = createDependencies(config)
 const app = createApp({
   frontendOrigin: config.FRONTEND_ORIGIN,
+  proxySecret: process.env.EDUCRAFT_PROXY_SECRET,
   trustProxy: config.NODE_ENV === 'production' ? 1 : false,
   registerRoutes(expressApp) {
     expressApp.use('/api/auth', dependencies.authRouter)

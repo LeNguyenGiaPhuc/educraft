@@ -197,3 +197,17 @@ Kết quả kiểm tra thực tế:
 - AI Evaluation: 20 / 20 test cases PASS (100% bao gồm normal, edge, prompt-injection, out-of-scope).
 - ESLint: 0 lỗi ở cả hai repo.
 - Production Build: Đóng gói thành công không cảnh báo.
+
+### Production proxy and rate limits
+
+Set the same random 32-byte hex-encoded EDUCRAFT_PROXY_SECRET in Vercel Production
+and Render. Keep it server-side, never in a VITE_ variable. Redeploy both after rotation.
+The Vercel middleware signs the visitor IP and timestamp. Render accepts signatures
+within 60 seconds and falls back to the nearest trusted hop if verification fails.
+Check GET /api/health via Vercel for X-Educraft-Client-Source = verified-edge.
+Direct Render requests report direct. A direct result via Vercel indicates a configuration issue.
+
+Each API instance counts 300 requests per minute per IP (IPv6 /56), including
+a separate 30 per minute for auth except GET me, POST refresh and POST logout.
+RateLimit and RateLimit-Policy list each applicable policy. Users sharing a public
+IP share limits. Counters reset on restart and are not shared between instances.
