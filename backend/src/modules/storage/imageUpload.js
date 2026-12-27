@@ -77,11 +77,33 @@ export function validateImageFile(file) {
   }
 }
 
+function hasPngEnd(buffer) {
+  for (let offset = 8; offset + 12 <= buffer.length;) {
+    const length = buffer.readUInt32BE(offset)
+    if (buffer.toString('latin1', offset + 4, offset + 8) === 'IEND') return length === 0
+    offset += length + 12
+  }
+  return false
+}
+
+export async function decodeImageFile(file) {
+  const validated = validateImageFile(file)
+  const { buffer, mimetype } = validated
+  try {
+    if (mimetype === 'image/png' && !hasPngEnd(buffer)) throw new Error('Incomplete PNG')
+    if (mimetype === 'image/webp' && buffer.readUInt32LE(4) + 8 > buffer.length) throw new Error('Incomplete WebP')
+    await sharp(buffer, { limitInputPixels: 40_000_000 }).stats()
+    return validated
+  } catch {
+    throw new AppError(400, 'INVALID_IMAGE_CONTENT', 'Nội dung file không phải ảnh hợp lệ.')
+  }
+}
+
 function toUploadError(error) {
   if (error instanceof AppError) return error
 
   if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-    return new AppError(400, 'IMAGE_TOO_LARGE', 'Kích thước ảnh không được vượt quá 5 MB.')
+    return new AppError(400, 'IMAGE_TOO_LARGE', 'Kích thước ảnh không được vượt quá 5 MiB.')
   }
 
   return new AppError(400, 'INVALID_IMAGE_UPLOAD', 'Không thể đọc file ảnh đã tải lên.')
@@ -90,7 +112,7 @@ function toUploadError(error) {
 export function createRequiredImageUpload(fieldName = 'file') {
   const upload = multer({
     storage: multer.memoryStorage(),
-    // The extra byte lets exactly 5 MB reach the canonical validator while
+    // The extra byte lets exactly 5 MiB reach the canonical validator while
     // still stopping larger payloads before they are retained in memory.
     limits: { fileSize: MAX_IMAGE_SIZE_BYTES + 1 },
     fileFilter(_request, file, callback) {
@@ -112,12 +134,7 @@ export function createRequiredImageUpload(fieldName = 'file') {
       }
 
       Promise.resolve().then(async () => {
-        request.file = validateImageFile(request.file)
-        try {
-          await sharp(request.file.buffer, { limitInputPixels: 40_000_000 }).stats()
-        } catch {
-          throw new AppError(400, 'INVALID_IMAGE_CONTENT', 'Nội dung file không phải ảnh hợp lệ.')
-        }
+        request.file = await decodeImageFile(request.file)
         next()
       }).catch((validationError) => next(toUploadError(validationError)))
     })

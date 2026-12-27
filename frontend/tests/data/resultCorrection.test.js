@@ -14,3 +14,13 @@ test('correction rejects whitespace-only text and preserves the version captured
   assert.equal(valid.payload.feedback, 'Đã đủ ý')
   assert.equal(valid.payload.reason, 'Đã kiểm tra lại')
 })
+
+test('coverage accepts decimals and boundaries but not blank or out-of-range values', () => {
+  const form = { final_status: 'COMPLETED', feedback: 'Đạt', reason: 'Đã đối chiếu' }
+  for (const coverage_score of ['0', '75.5', '100']) {
+    assert.equal(prepareResultCorrection({ ...form, coverage_score }).payload.coverage_score, Number(coverage_score))
+  }
+  for (const coverage_score of [' ', '', null, -1, 101]) {
+    assert.ok(prepareResultCorrection({ ...form, coverage_score }).errors.coverage_score)
+  }
+})

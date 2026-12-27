@@ -40,6 +40,14 @@ export function createSubmissionUploadService({ storageService, adminClient, sub
     return result.data
   }
 
+  async function assertOpen(auth, uploadId) {
+    const { supabase, studentId } = requireStudent(auth)
+    const session = await readSession(supabase, studentId, uploadId)
+    if (session.status !== 'OPEN' || new Date(session.expires_at).getTime() <= Date.now()) {
+      throw new AppError(409, 'UPLOAD_EXPIRED', 'Phiên tải ảnh đã hết hạn.')
+    }
+  }
+
   async function readFiles(supabase, uploadId) {
     const result = await supabase.from('submission_upload_files')
       .select(FILE_COLUMNS).eq('upload_id', uploadId).order('created_at', { ascending: true })
@@ -55,6 +63,7 @@ export function createSubmissionUploadService({ storageService, adminClient, sub
   }
 
   return {
+    assertOpen,
     async start(auth, assignmentId) {
       const { supabase } = requireStudent(auth)
       const result = await supabase.rpc('start_submission_upload', { target_assignment_id: assignmentId })
@@ -70,14 +79,11 @@ export function createSubmissionUploadService({ storageService, adminClient, sub
     },
 
     async addFile(auth, uploadId, file, clientFileKey) {
-      const { supabase, studentId } = requireStudent(auth)
+      const { supabase } = requireStudent(auth)
       if (!uuidPattern.test(clientFileKey)) {
         throw new AppError(400, 'INVALID_FILE_KEY', 'Mã ảnh tải lên không hợp lệ.')
       }
-      const session = await readSession(supabase, studentId, uploadId)
-      if (session.status !== 'OPEN' || new Date(session.expires_at).getTime() <= Date.now()) {
-        throw new AppError(409, 'UPLOAD_EXPIRED', 'Phiên tải ảnh đã hết hạn.')
-      }
+      await assertOpen(auth, uploadId)
       const existing = await findFile(supabase, uploadId, clientFileKey)
       if (existing) return existing
 

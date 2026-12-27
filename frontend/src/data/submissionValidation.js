@@ -46,12 +46,55 @@ export function validateSubmissionForm(form = {}) {
   return errors
 }
 
+function hasImageEnd(bytes, detected) {
+  const view = new DataView(bytes.buffer)
+  if (detected === 'image/webp') return view.getUint32(4, true) + 8 <= bytes.length
+  if (detected === 'image/jpeg') {
+    for (let i = bytes.length - 1; i > 0; i--) {
+      if (bytes[i] === 0xd9 && bytes[i - 1] === 0xff) return true
+    }
+    return false
+  }
+  // Valid images can have padding after the end chunk.
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const length = view.getUint32(offset)
+    if (view.getUint32(offset + 4) === 0x49454e44) return length === 0 // IEND
+    offset += length + 12
+  }
+  return false
+}
+
+async function decodeWithImage(file) {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+async function canDecode(file) {
+  try {
+    if (typeof createImageBitmap === 'function') {
+      const image = await createImageBitmap(file)
+      image.close()
+    } else if (typeof Image !== 'undefined') {
+      await decodeWithImage(file)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function validateSubmissionFileContents(files = []) {
   for (const file of files) {
     if (typeof file.slice !== 'function') continue
     let bytes
     try {
-      bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+      bytes = new Uint8Array(await file.arrayBuffer())
     } catch {
       return { file: 'Không thể đọc file ảnh đã chọn.' }
     }
@@ -59,7 +102,8 @@ export async function validateSubmissionFileContents(files = []) {
     const isJpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
     const isWebp = bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP'
     const detected = isPng ? 'image/png' : isJpeg ? 'image/jpeg' : isWebp ? 'image/webp' : null
-    if (!detected || (file.type && file.type.toLowerCase() !== detected)) {
+    if (!detected || (file.type && file.type.toLowerCase() !== detected)
+      || !hasImageEnd(bytes, detected) || !await canDecode(file)) {
       return { file: 'Nội dung file không phải ảnh JPG, PNG hoặc WebP hợp lệ.' }
     }
   }

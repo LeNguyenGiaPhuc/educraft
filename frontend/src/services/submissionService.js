@@ -1,3 +1,4 @@
+import { uploadImage } from './imageUpload.js'
 import { apiClient } from './apiClient.js'
 import { createFileFormData, pathSegment } from './serviceUtils.js'
 
@@ -13,9 +14,9 @@ export function createSubmissionService({ api = apiClient } = {}) {
     },
 
     uploadPage(uploadId, file, clientFileKey, fileName = file.name) {
-      const formData = createFileFormData(file, fileName)
-      formData.append('client_file_key', clientFileKey)
-      return api.upload(`/api/submission-uploads/${pathSegment(uploadId)}/files`, formData)
+      return uploadImage(api, '/api/submission-uploads/' + pathSegment(uploadId) + '/files', file, fileName, {
+        fields: { client_file_key: clientFileKey },
+      })
     },
 
     getUpload(uploadId) {

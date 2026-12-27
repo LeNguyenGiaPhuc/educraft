@@ -323,7 +323,7 @@ export function StudentSubmissionForm({ assignment, availability, form, hasPrevi
       <form className="student-submit-form" noValidate onSubmit={onSubmit}>
         {hasValidationErrors && (
           <div className="form-error-summary student-form-error-summary" role="alert">
-            <strong>Chưa thể nộp bài.</strong>
+            <strong>Chưa thể nộp bài.</strong>{' '}
             <span>Kiểm tra file bài ghi rồi thử lại.</span>
           </div>
         )}
@@ -392,6 +392,7 @@ export function StudentSubmissionWorkspace({ assignment, service = submissionSer
   const auth = useContext(AuthContext)
   const [form, setForm] = useState({ assignmentId: assignment.id, files: [], file: null, fileName: '', fileSizeBytes: 0 })
   const [errors, setErrors] = useState({})
+  const [checking, setChecking] = useState(false)
   const [session] = useState(() => createStudentSubmissionSession(assignment.id, service, { studentId: auth?.user?.id ?? 'anonymous' }))
   const { history: historyRequest, submit: submitRequest } = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot)
   const [now, setNow] = useState(Date.now)
@@ -440,14 +441,16 @@ export function StudentSubmissionWorkspace({ assignment, service = submissionSer
   }
   async function handleSubmit(event) {
     event.preventDefault()
-    if (submitRequest.status === 'loading') return
+    if (checking || submitRequest.status === 'loading') return
     const currentAvailability = getAssignmentAvailability(assignment)
     setNow(Date.now())
     if (!currentAvailability.isOpen) { setErrors({ file: currentAvailability.message }); return }
     const nextErrors = validateSubmissionForm(form)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
+    setChecking(true)
     const contentErrors = await validateSubmissionFileContents(form.files)
+    setChecking(false)
     if (Object.keys(contentErrors).length) { setErrors(contentErrors); return }
     await session.submit({ files: form.files, fileName: form.fileName })
   }
@@ -462,7 +465,7 @@ export function StudentSubmissionWorkspace({ assignment, service = submissionSer
     <div className="student-submission-layout sf-submission-folio">
       <div className="student-submit-column">
         {submitRequest.status === 'success' ? <SubmissionSuccess assignment={assignment} canResubmit={availability.isOpen} onSubmitAnother={handleSubmitAnother} request={submitRequest} /> :
-          <StudentSubmissionForm assignment={assignment} availability={availability} errors={errors} form={form} hasPreviousSubmissions={submissionHistory.length > 0} onFileChange={handleFileChange} onMoveFile={handleMoveFile} onRemoveFile={handleRemoveFile} onCancel={handleSubmitAnother} onSubmit={handleSubmit} request={submitRequest} />}
+          <StudentSubmissionForm assignment={assignment} availability={availability} errors={errors} form={form} hasPreviousSubmissions={submissionHistory.length > 0} onFileChange={handleFileChange} onMoveFile={handleMoveFile} onRemoveFile={handleRemoveFile} onCancel={handleSubmitAnother} onSubmit={handleSubmit} request={checking ? { status: 'loading' } : submitRequest} />}
       </div>
       <div className="student-history-column"><SubmissionHistory message={historyRequest.message} status={historyRequest.status} submissions={submissionHistory} /></div>
     </div>

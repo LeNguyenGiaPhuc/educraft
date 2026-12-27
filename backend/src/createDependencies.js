@@ -37,6 +37,7 @@ import { createReferenceService } from './modules/assignments/referenceService.j
 import { createAuthController } from './modules/auth/authController.js'
 import { createAuthRouter } from './modules/auth/authRoutes.js'
 import { createAuthService } from './modules/auth/authService.js'
+import { createStagedImages } from './modules/storage/stagedImages.js'
 import { createRequiredImageUpload } from './modules/storage/imageUpload.js'
 import { createStorageService } from './modules/storage/storageService.js'
 import { createSubmissionController } from './modules/submissions/submissionController.js'
@@ -125,7 +126,9 @@ export function createDependencies(config) {
     invalidateEvaluations,
   })
   const referenceController = createReferenceController({ referenceService })
+  const stagedImages = createStagedImages(gateway.adminClient)
   const referenceRouter = createReferenceRouter({
+    stagedImages, assignmentService,
     controller: referenceController,
     authenticate,
     imageUpload: createRequiredImageUpload(),
@@ -147,6 +150,7 @@ export function createDependencies(config) {
     submissionService,
   })
   const submissionUploadRouter = createSubmissionUploadRouter({
+    stagedImages,
     service: submissionUploadService,
     authenticate,
     imageUpload: createRequiredImageUpload(),
@@ -242,6 +246,7 @@ export function createDependencies(config) {
     referenceRouter,
     studentRouter,
     submissionRouter,
+    stagedImages,
     submissionUploadRouter,
     submissionUploadService,
     teacherClassRouter,

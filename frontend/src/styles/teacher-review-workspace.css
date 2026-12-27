@@ -67,3 +67,7 @@
   .teacher-kinetic-shell .tk-teacher-seal-confirmed { animation: none; }
   .teacher-kinetic-shell .tk-folio-edge { transform: none !important; }
 }
+
+.tk-duplicate-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; margin-top: 12px; }
+.tk-duplicate-pair a { display: grid; align-content: start; gap: 8px; overflow-wrap: anywhere; }
+.tk-duplicate-pair img { display: block; width: 100%; height: auto; }

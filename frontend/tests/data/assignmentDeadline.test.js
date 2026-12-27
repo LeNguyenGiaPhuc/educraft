@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   formatAssignmentDeadline,
   getAssignmentAvailability,
+  checkEditedDeadline,
   toAssignmentUpdateDeadline,
   toCanonicalDeadline,
   toTeacherDeadlineInput,
@@ -82,4 +83,14 @@ test('accepts microsecond precision and short UTC offset from database timestamp
   assert.match(formatAssignmentDeadline({ dueAt: micro }), /17:00/)
   assert.equal(toTeacherDeadlineInput(short), '2026-12-25T17:00')
   assert.equal(getAssignmentAvailability({ dueAt: micro }, Date.parse('2026-12-25T09:59:00Z')).isOpen, true)
+})
+
+test('a past deadline warns for draft and blocks opening, unrelated edits stay allowed', () => {
+  const draft = { status: 'DRAFT', dueAt }
+  assert.equal(checkEditedDeadline(draft, 'DRAFT', dueAt, deadline + 1), 'warn')
+  assert.equal(checkEditedDeadline(draft, 'OPEN', dueAt, deadline), 'block')
+  assert.equal(checkEditedDeadline(draft, 'OPEN', dueAt, deadline - 1), 'ok')
+  const open = { ...draft, status: 'OPEN' }
+  assert.equal(checkEditedDeadline(open, 'OPEN', dueAt, deadline + 1), 'ok')
+  assert.equal(checkEditedDeadline(open, 'OPEN', '2020-01-01T00:00:00Z', deadline), 'block')
 })

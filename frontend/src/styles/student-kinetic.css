@@ -31,7 +31,7 @@
 .student-kinetic-shell .site-header .shell-user { min-width: 0; display: flex; }
 .student-kinetic-shell .site-header .shell-user-details strong { color: var(--kf-paper); max-width: 24ch; overflow-wrap: anywhere; font-size: 13px; }
 .student-kinetic-shell .site-header .shell-user-details small { color: var(--kf-paper); }
-.student-kinetic-shell .site-header .profile-monogram { display: flex; background: transparent; border: 1px solid var(--kf-paper); color: var(--kf-stock); }
+.student-kinetic-shell .site-header .profile-monogram { display: grid; place-items: center; padding: 0; line-height: 1; background: transparent; border: 1px solid var(--kf-paper); color: var(--kf-stock); }
 .student-kinetic-shell .site-header .logout-button { background: transparent; border: 1px solid var(--kf-paper); color: var(--kf-paper); border-radius: 2px; min-height: 44px; padding: 10px 14px; }
 .student-kinetic-shell .site-header :is(a,button):focus-visible { outline-color: var(--kf-paper); }
 .student-kinetic-shell :is(button,a,input,select,textarea,summary):focus-visible { outline: 3px solid var(--kf-russet); outline-offset: 3px; }
@@ -148,7 +148,7 @@
 .student-kinetic-shell .student-page .student-history-heading h2 { font-size: 24px; }
 .student-kinetic-shell .student-page .student-history-heading p { color: var(--kf-muted); font-size: 13px; line-height: 1.7; }
 .student-kinetic-shell .student-page .student-history-wrap { border: 0; overflow: visible; }
-.student-kinetic-shell .student-page .student-history-table { width: 100%; table-layout: fixed; border: 0; }
+.student-kinetic-shell .student-page .student-history-table { width: 100%; min-width: 0; table-layout: fixed; border: 0; }
 .student-kinetic-shell .student-page .student-history-table th { background: var(--kf-stock); color: var(--kf-ink); border-bottom: 1px solid var(--kf-ink); padding: 12px 8px; font-size: 12px; text-transform: none; letter-spacing: 0; }
 .student-kinetic-shell .student-page .student-history-table td { color: var(--kf-ink); background: var(--kf-paper); border-bottom: 1px solid var(--kf-line); padding: 14px 8px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .student-kinetic-shell .student-page .student-history-status { color: var(--kf-ink); font-size: 12px; }

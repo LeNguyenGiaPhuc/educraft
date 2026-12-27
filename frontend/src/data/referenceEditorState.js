@@ -29,7 +29,7 @@ export function referenceEditorReducer(_state, action) {
         message: '',
       }
     case 'VALIDATION_ERROR':
-      return { ..._state, error: action.message }
+      return { ..._state, status: 'idle', error: action.message }
     case 'REQUEST_START':
       return { ..._state, status: 'loading', message: '' }
     case 'REQUEST_ERROR':

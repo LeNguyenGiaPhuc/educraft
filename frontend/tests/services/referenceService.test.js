@@ -130,3 +130,17 @@ test('failed reference operation rejects without changing existing reference dat
   )
   assert.deepEqual(existing, before)
 })
+
+test('interrupted deletion only reports success when a fresh list confirms removal', async () => {
+  let calls = 0
+  let rows = [{ id: 'r' }]
+  const error = Object.assign(new Error('network'), { code: 'NETWORK_ERROR' })
+  const service = createReferenceService({ api: {
+    async delete() { calls++; throw error },
+    async get() { return rows },
+  } })
+  await assert.rejects(service.deleteReference('a', 'r'), error)
+  rows = []
+  await service.deleteReference('a', 'r')
+  assert.equal(calls, 2)
+})

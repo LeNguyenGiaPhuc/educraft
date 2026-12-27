@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import {
+  checkEditedDeadline,
   toAssignmentUpdateDeadline,
   toTeacherDeadlineInput,
 } from '../../data/assignmentDeadline.js'
@@ -21,15 +22,23 @@ export default function AssignmentEditor({ assignment, onSaved, onCancel }) {
   })
   const [state, setState] = useState({ status: 'idle' })
 
+  const [now, setNow] = useState(Date.now)
+  const dueAt = toAssignmentUpdateDeadline(form.dueAt, assignment.dueAt)
+
   function handleChange(event) {
+    setNow(Date.now())
     const { name, value } = event.target
+    if (state.status === 'error') setState({ status: 'idle' })
     setForm((current) => ({ ...current, [name]: value }))
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     const titleError = validateAssignmentTitle(form.title)
-    const dueAt = toAssignmentUpdateDeadline(form.dueAt, assignment.dueAt)
+    if (checkEditedDeadline(assignment, form.status, dueAt) === 'block') {
+      setState({ status: 'error', message: 'Chọn hạn nộp trong tương lai để mở bài kiểm tra.' })
+      return
+    }
     const threshold = String(form.threshold).trim()
     const thresholdValid = validateAssignmentThreshold(threshold)
     if (titleError || !dueAt || !thresholdValid) {
@@ -66,6 +75,9 @@ export default function AssignmentEditor({ assignment, onSaved, onCancel }) {
         <div className="form-field teacher-field">
           <label htmlFor="edit-assignment-due">Hạn nộp</label>
           <input id="edit-assignment-due" name="dueAt" onChange={handleChange} type="datetime-local" value={form.dueAt} />
+          {checkEditedDeadline(assignment, form.status, dueAt, now) === 'warn' && (
+            <p role="note">Hạn nộp đã qua. Bạn vẫn có thể lưu bản nháp. Hãy chọn hạn mới trước khi mở bài.</p>
+          )}
         </div>
         <div className="form-field form-field-narrow teacher-field teacher-field-narrow">
           <label htmlFor="edit-assignment-threshold">Ngưỡng đạt (%)</label>

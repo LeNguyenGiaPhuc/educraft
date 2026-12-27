@@ -658,3 +658,15 @@ test('metadata deletion failure leaves the existing Storage object untouched', a
   )
   assert.equal(storageService.removeCalls.length, 0)
 })
+
+test('cannot delete the last reference once a submission exists', async () => {
+  const supabase = createQueuedSupabase([
+    { data: references[1], error: null },
+    { data: null, error: { message: 'LAST_REFERENCE_REQUIRED' } },
+  ])
+  const storageService = createStorageService()
+  const service = createReferenceService({ assignmentService: createAssignmentService(), storageService })
+  await assert.rejects(service.deleteReference(teacherAuth(supabase), assignmentId, referenceBId),
+    { code: 'LAST_REFERENCE_REQUIRED', status: 409 })
+  assert.equal(storageService.removeCalls.length, 0)
+})

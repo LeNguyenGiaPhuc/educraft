@@ -1,5 +1,6 @@
 import { apiClient } from './apiClient.js'
-import { createFileFormData, pathSegment } from './serviceUtils.js'
+import { uploadImage } from './imageUpload.js'
+import { pathSegment } from './serviceUtils.js'
 
 export function createReferenceService({ api = apiClient } = {}) {
   return {
@@ -8,23 +9,24 @@ export function createReferenceService({ api = apiClient } = {}) {
     },
 
     uploadReference(assignmentId, file, fileName) {
-      const formData = createFileFormData(file, fileName)
-      return api.upload(`/api/assignments/${pathSegment(assignmentId)}/references`, formData)
+      return uploadImage(api, '/api/assignments/' + pathSegment(assignmentId) + '/references', file, fileName)
     },
 
     replaceReference(assignmentId, referenceId, file, fileName) {
-      const formData = createFileFormData(file, fileName)
-      return api.upload(
-        `/api/assignments/${pathSegment(assignmentId)}/references/${pathSegment(referenceId)}`,
-        formData,
-        { method: 'PUT' },
-      )
+      const collection = '/api/assignments/' + pathSegment(assignmentId) + '/references'
+      return uploadImage(api, collection + '/' + pathSegment(referenceId), file, fileName, { method: 'PUT', collection })
     },
 
-    deleteReference(assignmentId, referenceId) {
-      return api.delete(
-        `/api/assignments/${pathSegment(assignmentId)}/references/${pathSegment(referenceId)}`,
-      )
+    async deleteReference(assignmentId, referenceId) {
+      const collection = '/api/assignments/' + pathSegment(assignmentId) + '/references'
+      try {
+        return await api.delete(collection + '/' + pathSegment(referenceId))
+      } catch (error) {
+        // A proxy can drop the response after commit. Confirm the deletion without repeating it.
+        if (error?.code !== 'NETWORK_ERROR') throw error
+        const remaining = await api.get(collection)
+        if (!Array.isArray(remaining) || remaining.some(item => item.id === referenceId)) throw error
+      }
     },
   }
 }

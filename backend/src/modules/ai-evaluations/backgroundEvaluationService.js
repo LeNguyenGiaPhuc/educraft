@@ -1,3 +1,4 @@
+import { MULTI_PAGE_NOTE, evaluationNote } from './evaluationNote.js'
 import { AppError } from '../../common/errors.js'
 import { createOrderedImageHasher, evaluationFingerprintFromDigests } from './evaluationFingerprint.js'
 import { parseCheckerResult, parseProviderResult, CHECKER_PROMPT_VERSION } from './aiEvaluationSchema.js'
@@ -138,7 +139,7 @@ export function createBackgroundEvaluationService({
           coverage_score: evaluated.coverage_score,
           final_status: evaluated.suggested_status,
           feedback: evaluated.feedback_draft,
-          note,
+          note: evaluationNote(note, files.length),
         },
       }))
       return published === true
@@ -253,7 +254,7 @@ export function createBackgroundEvaluationService({
     const notes = []
     if (unreadable) notes.push(`${unreadable}/${files.length} trang chưa đọc được; cần xem ảnh gốc.`)
     if (checkerFailed) notes.push('Bước kiểm tra chéo chưa hoàn tất; nên xem lại.')
-    if (comparison.checkerInputs) notes.push('Bài nhiều trang được đối chiếu từng phần; giáo viên nên xem lại kết quả tổng hợp.')
+    if (files.length > 1 && comparison.checkerInputs?.length) notes.push(MULTI_PAGE_NOTE)
     else if (checker?.status && checker.status !== 'PASSED') notes.push('Kiểm tra chéo đề nghị giáo viên xem lại.')
     const payload = { evaluated, checker, note: notes.join(' ') }
     let canonical = payload

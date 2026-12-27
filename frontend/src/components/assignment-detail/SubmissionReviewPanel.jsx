@@ -13,7 +13,7 @@ import PublishedResultPanel from './PublishedResultPanel.jsx'
 
 export default function SubmissionReviewPanel(props) {
   return props.backgroundMode
-    ? <PublishedResultPanel submission={props.submission} classStatus={props.classStatus} onReviewed={props.onReviewed} />
+    ? <PublishedResultPanel coverageThreshold={props.coverageThreshold} submission={props.submission} classStatus={props.classStatus} onReviewed={props.onReviewed} />
     : <LegacyReviewPanel {...props} />
 }
 

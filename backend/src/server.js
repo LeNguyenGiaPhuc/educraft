@@ -51,6 +51,9 @@ if (!await startQueue()) {
 }
 
 const uploadCleanup = setInterval(() => {
+  dependencies.stagedImages.cleanupExpired().catch(() => {
+    console.error('Không thể dọn ảnh tạm đã hết hạn.')
+  })
   dependencies.submissionUploadService.cleanupExpired().catch((error) => {
     console.error('Không thể dọn phiên tải ảnh cũ:', error?.code ?? 'UNKNOWN')
   })

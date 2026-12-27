@@ -187,3 +187,16 @@ test('a second student in the same tab cannot resume the first student upload', 
   await createStudentSubmissionSession('a', service, { storage, studentId: 'student-b' }).submit({ files: [{ name: 'page.png' }] })
   assert.deepEqual(started, ['upload-1', 'upload-2'])
 })
+
+test('all twelve pages are sent in user order and finalized as one attempt', async () => {
+  const files = Array.from({ length: 12 }, (_, i) => new File(['page'], 'page-' + i + '.png'))
+  const completed = []
+  const service = {
+    async startUpload() { return { id: 'upload' } },
+    async uploadPage(uploadId, file) { return { id: file.name } },
+    async completeUpload(uploadId, ids) { completed.push(ids); return row('saved') },
+  }
+  const session = createStudentSubmissionSession('a', service)
+  assert.equal(await session.submit({ files, fileName: '12 ảnh' }), true)
+  assert.deepEqual(completed, [files.map(file => file.name)])
+})

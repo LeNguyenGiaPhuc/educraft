@@ -10,7 +10,7 @@ import {
   uploadSessionParamsSchema,
 } from './submissionValidators.js'
 
-export function createSubmissionUploadRouter({ service, authenticate, imageUpload }) {
+export function createSubmissionUploadRouter({ service, authenticate, imageUpload, stagedImages }) {
   const router = Router()
   const student = requireRole('STUDENT')
 
@@ -21,8 +21,15 @@ export function createSubmissionUploadRouter({ service, authenticate, imageUploa
       return sendData(response, result, 201)
     })
 
+  router.post('/submission-uploads/:uploadId/files/upload-url',
+    authenticate, student, validate(uploadSessionParamsSchema),
+    async (request, response) => {
+      await service.assertOpen(request.auth, request.validated.params.uploadId)
+      return sendData(response, await stagedImages.sign(request))
+    })
+
   router.post('/submission-uploads/:uploadId/files',
-    authenticate, student, validate(uploadSessionParamsSchema), imageUpload,
+    authenticate, student, validate(uploadSessionParamsSchema), stagedImages ? stagedImages.receive(imageUpload) : imageUpload,
     validate(uploadPageSchema),
     async (request, response) => {
       const result = await service.addFile(

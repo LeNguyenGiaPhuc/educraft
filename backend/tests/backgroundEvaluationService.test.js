@@ -1,3 +1,4 @@
+import { evaluationNote, MULTI_PAGE_NOTE } from '../src/modules/ai-evaluations/evaluationNote.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createBackgroundEvaluationService } from '../src/modules/ai-evaluations/backgroundEvaluationService.js'
@@ -225,6 +226,7 @@ test('full byte-identical reference and submission images receive exact 100 cove
   })
   assert.equal(await service.evaluate('s', 1, { id: 'job', lease_owner: 'worker' }), true)
   assert.equal(comparisons, 0)
+  assert.doesNotMatch(published.note ?? '', /nhiều trang/)
   assert.equal(published.coverage_score, 100)
   assert.equal(published.final_status, 'COMPLETED')
 })
@@ -247,4 +249,11 @@ test('all unreadable student pages fail without publishing a result', async () =
   await assert.rejects(service.evaluate('s', 1, { id: 'job', lease_owner: 'worker' }),
     error => error.code === 'AI_ALL_PAGES_UNREADABLE')
   assert.equal(publications, 0)
+})
+
+test('legacy one-page feedback loses only the incorrect multi-page diagnostic', () => {
+  const message = 'Cần xem lại ảnh gốc.'
+  assert.equal(evaluationNote(MULTI_PAGE_NOTE, 1), null)
+  assert.equal(evaluationNote(message + ' ' + MULTI_PAGE_NOTE, 1), message)
+  assert.equal(evaluationNote(MULTI_PAGE_NOTE, 2), MULTI_PAGE_NOTE)
 })

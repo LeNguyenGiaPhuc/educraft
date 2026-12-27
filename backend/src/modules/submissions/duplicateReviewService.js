@@ -130,23 +130,35 @@ export function createDuplicateReviewService({
       .or(`first_submission_id.eq.${submissionId},second_submission_id.eq.${submissionId}`))
     const pairs = []
     for (const check of checks) {
+      const selectedFirst = check.first_submission_id === submissionId
+      const otherId = selectedFirst ? check.second_submission_id : check.first_submission_id
       const ids = check.matching_pages.flatMap(pair => [pair.first, pair.second])
+      if (!ids.length) continue
       const files = data(await adminClient.from('submission_files')
-        .select('id,storage_path,original_filename').in('id', ids))
+        .select('id,submission_id,storage_path,page_order,submission:submissions!submission_files_submission_id_fkey(assignment_id,student_id,attempt_number,student:profiles!submissions_student_id_fkey(full_name))')
+        .in('id', ids))
+      const other = files.find(file => file.submission_id === otherId)?.submission
+      if (!other || other.assignment_id !== selected.assignment_id || other.student_id === selected.student_id) continue
       const byId = new Map(files.map(file => [file.id, file]))
       const evidence = []
       for (const pair of check.matching_pages) {
         const first = byId.get(pair.first), second = byId.get(pair.second)
-        if (!first || !second) continue
-        const selectedFirst = check.first_submission_id === submissionId
+        if (first?.submission_id !== check.first_submission_id || second?.submission_id !== check.second_submission_id) continue
+        const pages = selectedFirst ? [first, second] : [second, first]
+        const [first_url, second_url] = await Promise.all(pages.map(page => storageService.createSignedUrl({
+          client: adminClient, bucket: STUDENT_SUBMISSIONS_BUCKET, path: page.storage_path,
+        })))
         evidence.push({
-          evidence: pair.evidence, confidence: pair.confidence,
-          first_url: await storageService.createSignedUrl({ client: adminClient, bucket: STUDENT_SUBMISSIONS_BUCKET, path: (selectedFirst ? first : second).storage_path }),
-          second_url: await storageService.createSignedUrl({ client: adminClient, bucket: STUDENT_SUBMISSIONS_BUCKET, path: (selectedFirst ? second : first).storage_path }),
+          evidence: pair.evidence, confidence: pair.confidence, first_url, second_url,
+          first_page: pages[0].page_order, second_page: pages[1].page_order,
         })
       }
-      pairs.push({ other_submission_id: check.first_submission_id === submissionId
-        ? check.second_submission_id : check.first_submission_id, evidence })
+      if (evidence.length) pairs.push({
+        other_submission_id: otherId,
+        other_student_name: other.student?.full_name ?? 'Học sinh khác',
+        other_attempt_number: other.attempt_number,
+        evidence,
+      })
     }
     return pairs
   }

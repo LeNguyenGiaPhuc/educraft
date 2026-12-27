@@ -1,5 +1,6 @@
 import { Router } from 'express'
 
+import { sendData } from '../../common/response.js'
 import { requireRole } from '../../middleware/authorize.js'
 import { validate } from '../../middleware/validate.js'
 import {
@@ -7,8 +8,16 @@ import {
   referenceParamsSchema,
 } from './referenceValidators.js'
 
-export function createReferenceRouter({ controller, authenticate, imageUpload }) {
+export function createReferenceRouter({ controller, authenticate, imageUpload, stagedImages, assignmentService }) {
   const router = Router()
+  const receive = stagedImages ? stagedImages.receive(imageUpload) : imageUpload
+
+  router.post('/assignments/:assignmentId/references/upload-url',
+    authenticate, requireRole('TEACHER'), validate(referenceAssignmentParamsSchema),
+    async (request, response) => {
+      await assignmentService.assertAssignmentWritable(request.auth, request.validated.params.assignmentId)
+      return sendData(response, await stagedImages.sign(request))
+    })
 
   router.get(
     '/assignments/:assignmentId/references',
@@ -22,7 +31,7 @@ export function createReferenceRouter({ controller, authenticate, imageUpload })
     authenticate,
     requireRole('TEACHER'),
     validate(referenceAssignmentParamsSchema),
-    imageUpload,
+    receive,
     controller.create,
   )
   router.put(
@@ -30,7 +39,7 @@ export function createReferenceRouter({ controller, authenticate, imageUpload })
     authenticate,
     requireRole('TEACHER'),
     validate(referenceParamsSchema),
-    imageUpload,
+    receive,
     controller.replace,
   )
   router.delete(

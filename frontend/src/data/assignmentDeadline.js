@@ -62,6 +62,14 @@ export function toAssignmentUpdateDeadline(input, originalDeadline) {
     : canonical
 }
 
+export function checkEditedDeadline(original, status, dueAt, now = Date.now()) {
+  const time = parseCanonicalDeadline(dueAt)
+  if (!Number.isFinite(time) || time > now) return 'ok'
+  if (status === 'DRAFT') return 'warn'
+  const opening = original.status !== 'OPEN' || time !== parseCanonicalDeadline(original.dueAt)
+  return status === 'OPEN' && opening ? 'block' : 'ok'
+}
+
 export function getAssignmentAvailability(assignment, now = Date.now()) {
   if (assignment.classStatus === 'ARCHIVED') {
     return { isOpen: false, message: 'Lớp đã kết thúc. Bạn có thể xem lịch sử nhưng không thể nộp bài mới.' }

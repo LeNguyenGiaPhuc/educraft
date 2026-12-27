@@ -87,7 +87,7 @@
   .student-kinetic-shell .sf-dossier-heading { grid-template-columns:1fr; gap:20px; }
   .student-kinetic-shell .sf-dossier-heading .sf-class-context { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .student-kinetic-shell .sf-dossier-heading h2 { font-size:52px; }
-  .student-kinetic-shell .student-page .sf-submission-folio { grid-template-columns:1fr; }
+  .student-kinetic-shell .student-page .sf-submission-folio { grid-template-columns:minmax(0,1fr); }
   .student-kinetic-shell .student-page .student-history-column { border-left:0; }
   .student-kinetic-shell .student-page :is(.student-submit-card,.student-success-panel,.student-submission-history) { border:1px solid var(--kf-ink); box-shadow:5px 7px 0 rgb(31 51 64 / 16%); }
 }
@@ -96,11 +96,12 @@
   .student-kinetic-shell .sf-dossier-content { padding:26px; }
 }
 @media (max-width:768px) {
+  .student-kinetic-shell :is(.sf-learning-archive,.sf-dossier-content,.sf-assignment-list,.sf-assignment-list li > div,.student-fields-grid,.student-history-wrap) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
   .student-kinetic-shell .sf-class-index { padding-top:0; }
   .student-kinetic-shell .sf-class-list { max-height:240px; }
   .student-kinetic-shell .sf-dossier-heading { grid-template-columns:minmax(0,1fr) minmax(130px,.7fr); gap:16px; }
   .student-kinetic-shell .sf-dossier-heading .sf-class-context { grid-template-columns:1fr; }
-  .student-kinetic-shell .sf-assignment-context { grid-template-columns:1fr; gap:18px; padding:22px 22px 0; }
+  .student-kinetic-shell .sf-assignment-context { grid-template-columns:minmax(0,1fr); gap:18px; padding:22px 22px 0; }
   .student-kinetic-shell .sf-context-facts { grid-template-columns:1.4fr .6fr; gap:16px; }
   .student-kinetic-shell .sf-status-ledger { gap:14px; }
 }
@@ -131,6 +132,9 @@
   .student-kinetic-shell .sf-ledger-entry > strong { max-width:60%; text-align:right; font-size:12px; }
   .student-kinetic-shell .student-page .student-submit-heading h2 { font-size:25px; }
   .student-kinetic-shell .student-page .sf-upload-control { min-height:112px; padding:20px 16px; gap:16px; }
+  .student-kinetic-shell .student-page .student-history-table { display:block; }
+  .student-kinetic-shell .student-page .student-history-table :is(td,ol,li,.student-history-status) { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+  .student-kinetic-shell .student-page .student-history-table ol { padding-inline-start:18px; }
   .student-kinetic-shell .student-page .student-history-table tbody > tr[data-submission-id] { display:grid; grid-template-columns:56px minmax(0,1fr); gap:8px 12px; padding:20px 0; border-bottom:1px solid var(--kf-line); }
   .student-kinetic-shell .student-page .student-history-table td { padding:0; border:0; width:auto; min-width:0; }
   .student-kinetic-shell .student-page .student-history-table tr[data-submission-id] td:first-child { grid-row:1 / span 3; }
@@ -140,3 +144,24 @@
 }
 .sf-view-pages-button { margin-top: 8px; padding: 0; border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .sf-view-pages-button:disabled { opacity: .6; cursor: progress; }
+
+.student-kinetic-shell .student-selected-pages { padding: 0; list-style: none; }
+.student-kinetic-shell .student-selected-pages li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--kf-line);
+}
+.student-kinetic-shell .student-selected-pages li > span { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+.student-kinetic-shell .student-selected-pages button {
+  padding: 7px 10px;
+  border: 1px solid var(--kf-ink);
+  background: var(--kf-paper);
+  color: var(--kf-ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.student-kinetic-shell .student-selected-pages button:disabled { opacity: .55; cursor: default; }
+.student-kinetic-shell .student-form-error-summary { display: flex; flex-wrap: wrap; gap: 4px 8px; }

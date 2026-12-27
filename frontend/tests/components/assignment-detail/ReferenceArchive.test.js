@@ -44,7 +44,7 @@ test('reference editor keeps validation relationship and pending controls access
   assert.match(html, /aria-busy="true"/)
   assert.match(html, /Đang lưu/)
   assert.match(html, /image\/png,image\/jpeg,image\/webp/)
-  assert.match(html, /tối đa 5 MB/)
+  assert.match(html, /tối đa 5 MiB/)
   assert.match(html, /type="file" disabled=""/)
 })
 
@@ -55,4 +55,15 @@ test('reference surface CSS is Teacher-scoped with bounded local scroll and redu
   assert.match(css, /prefers-reduced-motion/)
   assert.match(css, /overflow-wrap: anywhere/)
   assert.match(css, /\.teacher-kinetic-shell \.tk-reference-archive/)
+})
+
+test('only last reference deletion is locked, including pending AI submissions', () => {
+  for (const [count, submitted, locked] of [[1, true, true], [1, false, false], [2, true, false]]) {
+    const references = Array.from({ length: count }, (_, id) => ({ id, fileName: 'A.png' }))
+    const assignment = { id: 'a', submissions: submitted ? [{ publishedResult: null }] : [] }
+    const html = renderToStaticMarkup(React.createElement(components.ReferenceCard, { assignment, references }))
+    assert.equal(/aria-label="Xóa bài mẫu"[^>]*disabled/.test(html), locked)
+    assert.equal(/aria-label="Thay bài mẫu"[^>]*disabled/.test(html), false)
+    assert.equal(html.includes('Cần giữ ít nhất một ảnh mẫu'), locked)
+  }
 })

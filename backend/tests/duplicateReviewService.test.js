@@ -77,18 +77,31 @@ test('duplicate evidence presents the selected submission first even when UUID o
   const rows = {
     duplicate_checks: [{ first_submission_id: 'a', second_submission_id: 'b', status: 'SUSPECTED',
       matching_pages: [{ first: 'a1', second: 'b1', evidence: 'Cùng nét chữ.', confidence: 0.9 }] }],
-    submission_files: [{ id: 'a1', storage_path: 'a/1.png' }, { id: 'b1', storage_path: 'b/1.png' }],
+    submission_files: [
+      { id: 'a1', submission_id: 'a', storage_path: 'a/1.png', page_order: 3,
+        submission: { assignment_id: 'assignment', student_id: 'a', student: { full_name: 'Student a' }, attempt_number: 2 } },
+      { id: 'b1', submission_id: 'b', storage_path: 'b/1.png', page_order: 1 },
+    ],
   }
   const adminClient = { from(table) { return {
     select() { return this }, eq() { return this }, or() { return Promise.resolve({ data: rows[table], error: null }) },
     in() { return Promise.resolve({ data: rows[table], error: null }) },
   } } }
   const service = createDuplicateReviewService({ adminClient,
-    submissionService: { async getSubmission() { return { assignment_id: 'assignment' } } },
+    submissionService: { async getSubmission(_auth, id) { return { assignment_id: 'assignment', student_id: id, student: { full_name: 'Student ' + id }, attempt_number: 2 } } },
     storageService: { async createSignedUrl({ path }) { return `https://signed.test/${path}` } },
   })
   const [pair] = await service.getTeacherEvidence({}, 'b')
   assert.equal(pair.other_submission_id, 'a')
+  assert.equal(pair.other_student_name, 'Student a')
+  assert.equal(pair.other_attempt_number, 2)
   assert.equal(pair.evidence[0].first_url, 'https://signed.test/b/1.png')
   assert.equal(pair.evidence[0].second_url, 'https://signed.test/a/1.png')
+  assert.equal(pair.evidence[0].first_page, 1)
+  assert.equal(pair.evidence[0].second_page, 3)
+  rows.submission_files[0].submission.student_id = 'b'
+  assert.deepEqual(await service.getTeacherEvidence({}, 'b'), [])
+  rows.submission_files[0].submission.student_id = 'a'
+  rows.submission_files[0].submission.assignment_id = 'another'
+  assert.deepEqual(await service.getTeacherEvidence({}, 'b'), [])
 })

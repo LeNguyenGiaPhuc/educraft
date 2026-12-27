@@ -1,3 +1,4 @@
+import { evaluationNote } from '../ai-evaluations/evaluationNote.js'
 import { AppError } from '../../common/errors.js'
 import { normalizeFilenameEncoding } from '../storage/filenameEncoding.js'
 import { STUDENT_SUBMISSIONS_BUCKET } from '../storage/storageService.js'
@@ -151,7 +152,7 @@ async function projectSubmissionBase(submission, createSignedUrl, referenceRevis
       coverage_score: result.coverage_score,
       final_status: result.final_status,
       feedback: result.feedback,
-      note: result.note,
+      note: result.source === 'AI' ? evaluationNote(result.note, submission.submission_files?.length) : result.note,
       published_at: result.published_at,
       version: result.version,
       is_updating: Number.isInteger(referenceRevision) && result.reference_revision < referenceRevision,

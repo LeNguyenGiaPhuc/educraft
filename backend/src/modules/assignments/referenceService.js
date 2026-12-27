@@ -30,6 +30,9 @@ function requireTeacherContext(auth) {
 }
 
 function throwDatabaseError(result) {
+  if (result.error?.message === 'LAST_REFERENCE_REQUIRED') {
+    throw new AppError(409, 'LAST_REFERENCE_REQUIRED', 'Đã có lượt nộp. Cần giữ ít nhất một ảnh mẫu. Bạn có thể thay ảnh này.')
+  }
   if (result.error) throw result.error
 }
 

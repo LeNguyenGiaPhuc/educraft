@@ -24,3 +24,10 @@ test('fake image is rejected before upload session creation', async () => {
   fake.name = 'fake.png'
   assert.match((await validateSubmissionFileContents([fake])).file, /không phải ảnh/)
 })
+
+test('rejects truncated PNG with correct header and permits 12 valid page sizes', async () => {
+  const file = new Blob([Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13)], { type: 'image/png' })
+  assert.ok((await validateSubmissionFileContents([file])).file)
+  const files = Array.from({ length: 12 }, (_, i) => ({ name: i + '.png', size: 5242880 }))
+  assert.deepEqual(validateSubmissionForm({ files }), {})
+})
