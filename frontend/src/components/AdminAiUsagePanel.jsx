@@ -41,6 +41,13 @@ export default function AdminAiUsagePanel() {
   const [state, setState] = useState({ status: 'loading' })
   const [filters, setFilters] = useState({ from: '', to: '', model: '', provider: '' })
   const [applied, setApplied] = useState({})
+  const [options, setOptions] = useState({ models: [], providers: [] })
+  useEffect(() => {
+    if (!allowed) return
+    let active = true
+    aiUsageService.getFilterOptions().then(data => { if (active) setOptions(data) }).catch(() => {})
+    return () => { active = false }
+  }, [allowed])
   useEffect(() => {
     if (!allowed) return
     let active = true
@@ -55,8 +62,8 @@ export default function AdminAiUsagePanel() {
     <form className="admin-ai-usage-filters" onSubmit={event => { event.preventDefault(); setApplied({ ...filters }); setState({ status: 'loading' }) }}>
       <label>Từ ngày <input type="date" value={filters.from} onChange={event => setFilters(current => ({ ...current, from: event.target.value }))} /></label>
       <label>Đến ngày <input type="date" value={filters.to} onChange={event => setFilters(current => ({ ...current, to: event.target.value }))} /></label>
-      <label>Model <input value={filters.model} onChange={event => setFilters(current => ({ ...current, model: event.target.value }))} /></label>
-      <label>Provider <input value={filters.provider} onChange={event => setFilters(current => ({ ...current, provider: event.target.value }))} /></label>
+      <label>Model <input list="ai-model-options" value={filters.model} onChange={event => setFilters(current => ({ ...current, model: event.target.value }))} /><datalist id="ai-model-options">{(options.models ?? []).map(value => <option key={value} value={value} />)}</datalist></label>
+      <label>Provider <input list="ai-provider-options" value={filters.provider} onChange={event => setFilters(current => ({ ...current, provider: event.target.value }))} /><datalist id="ai-provider-options">{(options.providers ?? []).map(value => <option key={value} value={value} />)}</datalist></label>
       <button type="submit">Lọc thống kê</button>
       <button type="button" onClick={() => { setFilters({ from: '', to: '', model: '', provider: '' }); setApplied({}); setState({ status: 'loading' }) }}>Đặt lại</button>
     </form>

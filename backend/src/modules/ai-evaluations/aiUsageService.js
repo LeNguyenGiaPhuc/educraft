@@ -92,6 +92,12 @@ function validateFilters(filters = {}) {
 
 export function createAiUsageService({ adminClient, pricing = null } = {}) {
   return {
+    async getFilterOptions(auth) {
+      requireAdmin(auth)
+      const result = await adminClient.rpc('get_ai_usage_filter_options')
+      if (result.error) throw new AppError(500, 'AI_USAGE_READ_FAILED', 'Không thể tải bộ lọc AI.')
+      return result.data ?? { models: [], providers: [] }
+    },
     async getSummary(auth, filters) {
       requireAdmin(auth)
       const selected = validateFilters(filters)

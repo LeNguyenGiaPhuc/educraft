@@ -9,4 +9,13 @@ and (to_day is null or (created_at at time zone 'Asia/Ho_Chi_Minh')::date <= to_
 and (target_model is null or position(lower(target_model) in lower(model_name)) > 0)
 and (target_provider is null or position(lower(target_provider) in lower(provider)) > 0);
 $$;
+create or replace function public.get_ai_usage_filter_options()
+returns jsonb language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'models', coalesce((select jsonb_agg(v order by v) from (select distinct model_name as v from public.ai_usage_logs where model_name is not null and model_name <> '') m), '[]'::jsonb),
+    'providers', coalesce((select jsonb_agg(v order by v) from (select distinct provider as v from public.ai_usage_logs where provider is not null and provider <> '') p), '[]'::jsonb)
+  );
+$$;
+revoke all on function public.get_ai_usage_filter_options() from public;
+grant execute on function public.get_ai_usage_filter_options() to service_role;
 commit;
