@@ -87,6 +87,7 @@ function normalizeStudent(row = {}) {
     username: row.username ?? row.email ?? 'student',
     name: row.full_name ?? row.name ?? 'Học sinh',
     email: row.email ?? '—',
+    student_code: row.student_code ?? '',
     status: String(row.status ?? '').toLowerCase(),
     importedStudentNumber: row.student_number ?? '—',
     student_number: row.student_number ?? '—',
@@ -159,7 +160,7 @@ function ClassRegistryDossier({ classId }) {
     })
   },[classId,scope])
   useEffect(()=>{void loadData()},[loadData])
-  const matchingStudents=searchRegistry(students,query,['username','name'])
+  const matchingStudents=searchRegistry(students,query,['username','name','email','student_code'])
   const page=useRegistryPage(matchingStudents,30,query)
 
   async function addStudent(studentId) {
@@ -241,7 +242,7 @@ function ClassRegistryDossier({ classId }) {
     <section className="admin-page">
       {notice && <div className="admin notice-bar" role="status">{notice}</div>}
       {busy && <p role="status">Đang cập nhật hồ sơ lớp…</p>}
-      <div className="ar-class-dossier"><div className="ar-volume-tab">Hồ sơ lớp đang mở</div>
+      <div className="ar-class-dossier"><div className="ar-volume-tab">{classroom.status === 'ARCHIVED' ? 'Hồ sơ lớp đã lưu trữ' : 'Hồ sơ lớp đang mở'}</div>
       <div className="admin-page-header">
         <div className="admin-page-title">
           <h1 className="ar-class-title">{classroom.code}</h1>
@@ -249,11 +250,11 @@ function ClassRegistryDossier({ classId }) {
         </div>
         <div className="admin-page-actions">
           <Link className="button button-outline" to="/admin/classes">← Quay lại</Link>
-          <button className="button button-outline" type="button" onClick={() => setShowEditForm(true)}>Chỉnh sửa</button>
+          <button className="button button-outline" disabled={classroom.status === 'ARCHIVED'} type="button" onClick={() => setShowEditForm(true)}>Chỉnh sửa</button>
           <button className="button button-outline" disabled={busy} type="button" onClick={handleClassStatus}>{getClassStatusAction(classroom.status).label}</button>
-          <button className="button button-danger" type="button" onClick={handleDeleteClass}>Xóa lớp</button>
-          <button className="button button-outline" type="button" onClick={() => setShowImportPanel(true)}>Import Excel</button>
-          <button className="button button-primary" type="button" onClick={() => setShowStudentModal(true)}>+ Thêm học sinh</button>
+          <button className="button button-danger" disabled={classroom.status === 'ARCHIVED'} type="button" onClick={handleDeleteClass}>Xóa lớp</button>
+          <button className="button button-outline" disabled={classroom.status === 'ARCHIVED'} type="button" onClick={() => setShowImportPanel(true)}>Import Excel</button>
+          <button className="button button-primary" disabled={classroom.status === 'ARCHIVED'} type="button" onClick={() => setShowStudentModal(true)}>+ Thêm học sinh</button>
         </div>
       </div>
 
@@ -263,7 +264,7 @@ function ClassRegistryDossier({ classId }) {
             <h2>Hồ sơ lớp</h2>
             <dl className="admin-class-facts">
               <div><dt>Trạng thái</dt><dd>{getClassStatusLabel(classroom.status)}</dd></div><div><dt>Mã lớp</dt><dd>{classroom.code ?? classroom.id}</dd></div>
-              <div><dt>Giáo viên phụ trách</dt><dd>{teacher ? `${teacher.full_name}${teacher.status !== 'ACTIVE' ? ` (${teacher.status})` : ''}` : 'Chưa phân công'}</dd></div>
+              <div><dt>Giáo viên phụ trách</dt><dd>{teacher ? `${teacher.full_name}${teacher.status !== 'ACTIVE' ? ` (${teacher.status === 'LOCKED' ? 'Bị khóa' : teacher.status === 'PENDING' ? 'Chờ kích hoạt' : teacher.status})` : ''}` : 'Chưa phân công'}</dd></div>
               <div><dt>Học kỳ</dt><dd>{classroom.semester}</dd></div>
               <div><dt>Năm học</dt><dd>{classroom.school_year}</dd></div>
               <div><dt>Học sinh đã tải</dt><dd>{students.length}</dd></div>
@@ -273,7 +274,7 @@ function ClassRegistryDossier({ classId }) {
       </section>
 
       </div>
-      <ClassRoster students={students} query={query} setQuery={setQuery} page={page} onRemove={handleRemoveStudent} />
+      <ClassRoster students={students} query={query} setQuery={setQuery} page={page} onRemove={handleRemoveStudent} readOnly={classroom.status === 'ARCHIVED'} />
 
       {showImportPanel && (
         <AdminModal

@@ -22,6 +22,11 @@ export function buildClassPayload(form) {
   }
 }
 
+export function isValidSchoolYear(value) {
+  const match = /^(?:Năm học )?(\d{4}) [–-] (\d{4})$/.exec(String(value ?? '').trim())
+  return Boolean(match && Number(match[2]) === Number(match[1]) + 1)
+}
+
 export function getClassStatusLabel(status) {
   const normalized = String(status ?? '').toUpperCase()
   if (normalized === 'ACTIVE') return 'Đang hoạt động'

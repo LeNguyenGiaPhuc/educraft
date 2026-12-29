@@ -100,8 +100,9 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
       const validationErrors = [...result.errors]
 
       if (result.rows.some((row) => !row.studentNumber)) {
-        validationErrors.push({ rowNumber: 1, message: 'File import lớp phải có đủ ba cột STT, Họ và tên, Email.' })
+        validationErrors.push({ rowNumber: 1, message: 'File phải có cột STT.' })
       }
+      if (result.rows.length === 0 && validationErrors.length === 0) validationErrors.push({ rowNumber: 1, message: 'File không có học sinh để import.' })
 
       let plan = null
       if (validationErrors.length === 0 && result.rows.length > 0) {

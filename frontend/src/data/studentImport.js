@@ -1,5 +1,3 @@
-import { validateStudentRows } from './studentValidation.js'
-
 const EMAIL_PATTERN = /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 function normalizeHeader(value) {
@@ -32,12 +30,6 @@ export function parseStudentRows(rows = []) {
     'number',
     'no',
   ])
-  const codeColumn = findColumn(headerRow, [
-    'ma hoc sinh',
-    'ma hs',
-    'student code',
-    'code',
-  ])
   const nameColumn = findColumn(headerRow, [
     'ho va ten',
     'ho ten',
@@ -51,39 +43,22 @@ export function parseStudentRows(rows = []) {
     headerErrors.push({ rowNumber: 1, message: 'File phải có cột Họ và tên.' })
   }
 
-  // The roster import uses STT, Họ và tên and Email. Keep the old
-  // Mã học sinh format for older files.
-  if (numberColumn !== -1) {
-    if (emailColumn === -1) {
-      headerErrors.push({ rowNumber: 1, message: 'File phải có cột Email.' })
-    }
-  } else if (codeColumn === -1) {
+  if (numberColumn === -1) {
     headerErrors.push({ rowNumber: 1, message: 'File phải có cột STT.' })
   }
+  if (emailColumn === -1) headerErrors.push({ rowNumber: 1, message: 'File phải có cột Email.' })
 
   if (headerErrors.length > 0) {
     return { rows: [], errors: headerErrors }
   }
 
-  if (numberColumn !== -1) {
-    const parsedRows = dataRows.map((row, index) => ({
-      studentNumber: row[numberColumn],
-      name: row[nameColumn],
-      email: row[emailColumn],
-      rowNumber: index + 2,
-    }))
-
-    return validateRosterRows(parsedRows)
-  }
-
   const parsedRows = dataRows.map((row, index) => ({
-    code: row[codeColumn],
+    studentNumber: row[numberColumn],
     name: row[nameColumn],
-    email: emailColumn === -1 ? '' : row[emailColumn],
+    email: row[emailColumn],
     rowNumber: index + 2,
   }))
-
-  return validateStudentRows(parsedRows)
+  return validateRosterRows(parsedRows)
 }
 
 function normalizeEmail(value) {

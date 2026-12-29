@@ -577,11 +577,40 @@ test('class creation rejects a teacher that is not active', async () => {
       code: '10A1',
       subject: 'Ngữ văn',
       semester: '1',
-      school_year: '2026-2027',
+      school_year: '2026 - 2027',
       teacher_id: teacherId,
     }),
     (error) => error instanceof AppError && error.code === 'TEACHER_NOT_ACTIVE',
   )
+})
+
+test('class creation rejects malformed and reversed school years before writing', async () => {
+  const client = createClient()
+  for (const school_year of ['abc', '2026-2027', '2026 - 2025']) {
+    await assert.rejects(createClassService().createClass(adminAuth(client), {
+      code: 'QA1', subject: 'Toán', semester: 'Học kỳ 1', school_year,
+    }), error => error.code === 'INVALID_SCHOOL_YEAR')
+  }
+  assert.equal(client.calls.length, 0)
+})
+
+test('archived classes reject mutations but allow restore', async () => {
+  const archived = { id: classId, status: 'ARCHIVED', school_year: '2026 - 2027' }
+  for (const invoke of [
+    service => service.updateClass(adminAuth(createClient({ plans: { classes: [{ data: archived, error: null }] } })), classId, { subject: 'Toán' }),
+    service => service.addStudent(adminAuth(createClient({ plans: { classes: [{ data: archived, error: null }] } })), classId, { student_id: studentId, student_number: '1' }),
+    service => service.removeStudent(adminAuth(createClient({ plans: { classes: [{ data: archived, error: null }] } })), classId, { student_id: studentId }),
+    service => service.importStudents(adminAuth(createClient({ plans: { classes: [{ data: archived, error: null }] } })), classId, { students: [] }),
+    service => service.deleteClass(adminAuth(createClient({ plans: { classes: [{ data: archived, error: null }] } })), classId),
+  ]) {
+    await assert.rejects(invoke(createClassService()), error => error.code === 'CLASS_ARCHIVED')
+  }
+  const client = createClient({ plans: { classes: [
+    { data: archived, error: null },
+    { data: { ...archived, status: 'ACTIVE' }, error: null },
+  ] } })
+  const restored = await createClassService().updateClass(adminAuth(client), classId, { status: 'ACTIVE' })
+  assert.equal(restored.status, 'ACTIVE')
 })
 
 test('editing class details keeps an unchanged locked teacher assignment', async () => {

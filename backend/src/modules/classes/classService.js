@@ -23,6 +23,19 @@ function normalizePersonName(value) {
     .replace(/\s+/g, ' ')
 }
 
+function validateSchoolYear(value) {
+  const match = /^(?:Năm học )?(\d{4}) [–-] (\d{4})$/.exec(value.trim())
+  if (!match || Number(match[2]) !== Number(match[1]) + 1) {
+    throw new AppError(400, 'INVALID_SCHOOL_YEAR', 'Năm học phải có dạng 2026 - 2027 và năm sau lớn hơn năm trước 1.', { school_year: 'Năm học không hợp lệ.' })
+  }
+}
+
+function requireActiveClass(classroom) {
+  if (classroom.status === 'ARCHIVED') {
+    throw new AppError(409, 'CLASS_ARCHIVED', 'Lớp đã lưu trữ. Hãy khôi phục lớp trước khi chỉnh sửa.')
+  }
+}
+
 export function createClassService({ adminClient, storageService } = {}) {
   async function requireAdmin(auth) {
     if (!auth?.profile || auth.profile.role !== 'ADMIN' || auth.profile.status !== 'ACTIVE') {
@@ -249,6 +262,7 @@ export function createClassService({ adminClient, storageService } = {}) {
 
     async createClass(auth, input) {
       await requireAdmin(auth)
+      validateSchoolYear(input.school_year)
       const supabase = auth.supabase
       await ensureClassCodeUnique(supabase, input.code)
       await ensureTeacher(supabase, input.teacher_id)
@@ -281,6 +295,8 @@ export function createClassService({ adminClient, storageService } = {}) {
       await requireAdmin(auth)
       const supabase = auth.supabase
       const classroom = await ensureClassExists(supabase, classId)
+      if (classroom.status === 'ARCHIVED' && (Object.keys(input).length !== 1 || input.status !== 'ACTIVE')) requireActiveClass(classroom)
+      if (input.school_year && input.school_year.trim() !== classroom.school_year) validateSchoolYear(input.school_year)
       if (input.code) {
         await ensureClassCodeUnique(supabase, input.code, classId)
       }
@@ -317,7 +333,7 @@ export function createClassService({ adminClient, storageService } = {}) {
     async deleteClass(auth, classId) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      requireActiveClass(await ensureClassExists(supabase, classId))
       const assignmentResult = await supabase
         .from('assignments')
         .select('id')
@@ -362,7 +378,7 @@ export function createClassService({ adminClient, storageService } = {}) {
     async assignTeacher(auth, classId, input) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      requireActiveClass(await ensureClassExists(supabase, classId))
       await ensureTeacher(supabase, input.teacher_id)
 
       const result = await supabase
@@ -379,7 +395,7 @@ export function createClassService({ adminClient, storageService } = {}) {
     async addStudent(auth, classId, input) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      requireActiveClass(await ensureClassExists(supabase, classId))
       await ensureStudent(supabase, input.student_id)
 
       const duplicateResult = await supabase
@@ -431,7 +447,7 @@ export function createClassService({ adminClient, storageService } = {}) {
     async removeStudent(auth, classId, input) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      requireActiveClass(await ensureClassExists(supabase, classId))
       const result = await supabase
         .from('class_members')
         .delete()
@@ -450,7 +466,7 @@ export function createClassService({ adminClient, storageService } = {}) {
     async importStudents(auth, classId, input) {
       await requireAdmin(auth)
       const supabase = auth.supabase
-      await ensureClassExists(supabase, classId)
+      requireActiveClass(await ensureClassExists(supabase, classId))
 
       const normalizedRows = input.students.map((row, index) => ({
         studentNumber: canonicalStudentNumber(row.studentNumber),

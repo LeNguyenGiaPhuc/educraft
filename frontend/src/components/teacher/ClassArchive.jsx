@@ -32,6 +32,7 @@ function FolderTabs({ classes, selectedClassId, onSelect }) {
           <button className="tk-folder-tab" type="button" aria-pressed={classroom.id === selectedClassId}
             aria-controls="teacher-class-dossier" aria-label={`Xem hồ sơ ${accessibleClassLabel(classroom)}`} onClick={() => onSelect(classroom.id)}>
             <strong>{classroom.code || classLabel(classroom)}</strong>
+            {classroom.status === 'ARCHIVED' && <small>Đã lưu trữ</small>}
             <span>{classroom.id === selectedClassId ? 'Hồ sơ đang mở' : 'Chọn hồ sơ'}</span>
           </button>
           <Link className="tk-folder-open" to={`/classes/${classroom.id}`} aria-label={`Mở lớp ${accessibleClassLabel(classroom)}`}>Mở lớp</Link>
@@ -50,6 +51,7 @@ function ArchiveRow({ classroom, number, selectedClassId, onSelect }) {
         <span className="tk-index-copy">
           <strong>{classroom.code || classLabel(classroom)}</strong><span>{classLabel(classroom)}</span>
           <small>{[classroom.semester, classroom.schoolYear].filter(Boolean).join(' · ') || 'Chưa có niên khóa'}</small>
+          {classroom.status === 'ARCHIVED' && <small>Đã lưu trữ</small>}
           {selected && <span className="tk-index-selected-label">Đang chọn</span>}
         </span>
       </button>

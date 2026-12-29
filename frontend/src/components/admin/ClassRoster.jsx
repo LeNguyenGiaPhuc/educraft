@@ -1,6 +1,6 @@
 import RegistryPagination from './RegistryPagination.jsx'
 
-export default function ClassRoster({ students, query, setQuery, page, onRemove }) {
+export default function ClassRoster({ students, query, setQuery, page, onRemove, readOnly = false }) {
  return (
       <section className="admin-panel">
         <div className="admin-panel-heading">
@@ -39,7 +39,7 @@ export default function ClassRoster({ students, query, setQuery, page, onRemove 
                     {student.status === 'pending' ? 'Chờ kích hoạt' : student.status === 'locked' ? 'Khóa' : 'Hoạt động'}
                   </span></td>
                   <td data-label="Thao tác">
-                    <button className="button button-ghost" type="button" onClick={() => onRemove(student)}>Gỡ khỏi lớp</button>
+                    <button className="button button-ghost" disabled={readOnly} type="button" onClick={() => onRemove(student)}>Gỡ khỏi lớp</button>
                   </td>
                 </tr>
               ))}

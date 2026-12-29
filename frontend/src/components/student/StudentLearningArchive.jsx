@@ -17,7 +17,7 @@ function StudentLearningArchive({ classes = [] }) {
   function select(id) { setBrowse(current => ({ ...current, selectedId: id, assignmentQuery: '', assignmentPage: 1 })) }
   const selector = (row, index) => <button type="button" data-class-id={row.id} aria-pressed={row.id === selected?.id} aria-controls="student-class-sheet" className="sf-class-row" key={row.id} onClick={() => select(row.id)}>
     <span className="sf-class-position" aria-hidden="true">{String(view.classes.start + index + 1).padStart(2, '0')}</span>
-    <strong>{row.code}</strong><span>{row.subject}</span><small>{row.semester} · {row.schoolYear}</small>
+    <strong>{row.code}</strong><span>{row.subject}</span><small>{row.semester} · {row.schoolYear}</small>{row.status === 'ARCHIVED' && <small>Đã lưu trữ</small>}
     {row.id === selected?.id && <span className="sf-selected-label">Đang xem</span>}
   </button>
   if (!classes.length) return <section className="sf-paper sf-empty"><h2>Chưa có lớp học nào</h2><p>Các lớp bạn tham gia sẽ xuất hiện ở đây.</p></section>
@@ -38,7 +38,7 @@ function StudentLearningArchive({ classes = [] }) {
       <span className="sf-paper-underlay" aria-hidden="true" />
       <PaperEdge trigger={selected.id} rotation="0deg" />
       <div className="sf-dossier-content">
-      <header className="sf-dossier-heading"><div><h2 id="student-class-title">{selected.code}</h2><p>{selected.subject}</p></div><dl className="sf-class-context"><div><dt>Học kỳ</dt><dd>{selected.semester}</dd></div><div><dt>Năm học</dt><dd>{selected.schoolYear}</dd></div></dl></header>
+      <header className="sf-dossier-heading"><div><h2 id="student-class-title">{selected.code}</h2><p>{selected.subject}</p>{selected.status === 'ARCHIVED' && <strong>Đã lưu trữ</strong>}</div><dl className="sf-class-context"><div><dt>Học kỳ</dt><dd>{selected.semester}</dd></div><div><dt>Năm học</dt><dd>{selected.schoolYear}</dd></div></dl></header>
       <div className="sf-assignment-heading"><h3>Bài kiểm tra</h3><span>{selected.assignments.length} bài đã tải</span></div>
       <label htmlFor="student-assignment-search">Tìm tên bài trong lớp đang xem</label>
       <input id="student-assignment-search" type="search" placeholder="Tên bài kiểm tra" value={browse.assignmentQuery} onChange={event => setBrowse(current => ({ ...current, assignmentQuery: event.target.value, assignmentPage: 1 }))} />

@@ -66,7 +66,7 @@ function AdminClassesPage() {
     25,
     JSON.stringify([query, teacher, status, sortOrder]),
   )
-  const teacherById = new Map(teachers.map(row=>[row.id,`${row.full_name}${row.status !== 'ACTIVE' ? ` (${row.status})` : ''}`]))
+  const teacherById = new Map(teachers.map(row=>[row.id,`${row.full_name}${row.status !== 'ACTIVE' ? ` (${row.status === 'LOCKED' ? 'Bị khóa' : row.status === 'PENDING' ? 'Chờ kích hoạt' : row.status})` : ''}`]))
 
   function onCreate(savedClass) {
     setShowClassForm(false)
@@ -106,7 +106,7 @@ function AdminClassesPage() {
             <select value={teacher} onChange={(event) => setTeacher(event.target.value)}>
               <option value="all">Tất cả</option>
               {teachers.map((person) => (
-                  <option key={person.id} value={person.id}>{person.full_name}{person.status !== 'ACTIVE' ? ` (${person.status})` : ''}</option>
+                  <option key={person.id} value={person.id}>{person.full_name}{person.status !== 'ACTIVE' ? ` (${person.status === 'LOCKED' ? 'Bị khóa' : person.status === 'PENDING' ? 'Chờ kích hoạt' : person.status})` : ''}</option>
               ))}
             </select>
           </label>

@@ -16,7 +16,7 @@ function ClassDossier({ selectedClass, selectedOutsideResults = false }) {
         <div className="tk-dossier-topline">
           <span className="tk-dossier-selection" aria-live="polite">Đang chọn · {displayValue(selectedClass.code)}</span>
           <span className={`tk-class-status${selectedClass.status === 'ACTIVE' ? ' is-active' : ''}`}>
-            {selectedClass.status === 'ACTIVE' ? 'Đang hoạt động' : 'Không hoạt động'}</span>
+            {selectedClass.status === 'ACTIVE' ? 'Đang hoạt động' : selectedClass.status === 'ARCHIVED' ? 'Đã lưu trữ' : 'Không hoạt động'}</span>
         </div>
         <div className="tk-dossier-body">
           <div className="tk-dossier-identity">

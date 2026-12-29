@@ -47,7 +47,7 @@
 .teacher-kinetic-shell .tk-assignment-table th:last-child { width: 14%; }
 .teacher-kinetic-shell .tk-assignment-title strong { display: block; color: var(--tk-navy); font-size: 15px; font-weight: 600; line-height: 1.5; }
 .teacher-kinetic-shell .tk-record-position { display: block; margin-bottom: 5px; color: var(--tk-russet); font: 700 12px/1.2 var(--tk-font-display); }
-.teacher-kinetic-shell .tk-record-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--tk-navy); font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
+.teacher-kinetic-shell .tk-record-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; white-space: nowrap; color: var(--tk-navy); font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
 .teacher-kinetic-shell .tk-record-link:hover { color: var(--tk-russet); }
 .teacher-kinetic-shell .tk-record-link:active { transform: translate(1px, 1px); }
 .teacher-kinetic-shell .tk-assignment-status { display: inline-block; padding: 4px 8px; border: 1px solid var(--tk-line); color: var(--tk-navy); font-size: 12px; font-weight: 500; }

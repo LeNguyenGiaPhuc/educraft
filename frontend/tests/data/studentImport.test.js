@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as XLSX from 'xlsx'
 
-test('parses the first Excel sheet using Vietnamese student headers', async () => {
+test('reports the missing STT column in the legacy format', async () => {
   const importApi = await import('../../src/data/studentImport.js').catch(() => ({}))
 
   assert.equal(typeof importApi.parseStudentRows, 'function')
@@ -12,12 +12,7 @@ test('parses the first Excel sheet using Vietnamese student headers', async () =
     ['HS260104', 'Lê Cẩm Chi', 'chi@example.com'],
   ])
 
-  assert.deepEqual(result, {
-    rows: [
-      { code: 'HS260104', name: 'Lê Cẩm Chi', email: 'chi@example.com' },
-    ],
-    errors: [],
-  })
+  assert.deepEqual(result, { rows: [], errors: [{ rowNumber: 1, message: 'File phải có cột STT.' }] })
 })
 
 test('reads a valid xlsx file and rejects unsupported extensions', async () => {
@@ -27,8 +22,8 @@ test('reads a valid xlsx file and rejects unsupported extensions', async () => {
 
   const workbook = XLSX.utils.book_new()
   const sheet = XLSX.utils.aoa_to_sheet([
-    ['Mã học sinh', 'Họ và tên'],
-    ['HS260104', 'Lê Cẩm Chi'],
+    ['STT', 'Họ và tên', 'Email'],
+    [1, 'Lê Cẩm Chi', 'chi@example.com'],
   ])
   XLSX.utils.book_append_sheet(workbook, sheet, 'Danh sách')
   const fileData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
@@ -40,9 +35,7 @@ test('reads a valid xlsx file and rejects unsupported extensions', async () => {
   }
 
   const result = await importApi.readStudentExcel(file)
-  assert.deepEqual(result.rows, [
-    { code: 'HS260104', name: 'Lê Cẩm Chi', email: '' },
-  ])
+  assert.deepEqual(result, { rows: [{ studentNumber: '1', name: 'Lê Cẩm Chi', email: 'chi@example.com', rowNumber: 2 }], errors: [] })
 
   await assert.rejects(
     () => importApi.readStudentExcel({ name: 'danh-sach.pdf', arrayBuffer: async () => fileData }),

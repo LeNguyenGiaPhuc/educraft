@@ -44,7 +44,7 @@ function ClassDetailView({ state, activeTab, onTabChange, countStore }) {
             <div><dt>Học sinh</dt><dd>{classroom.studentCount}</dd></div>
             <div><dt>Bài kiểm tra</dt><dd>{classroom.assignmentCount}</dd></div>
           </dl>
-          <span className="tk-class-header-status">{classroom.status === 'ACTIVE' ? 'Đang hoạt động' : 'Không hoạt động'}</span>
+          <span className="tk-class-header-status">{classroom.status === 'ACTIVE' ? 'Đang hoạt động' : classroom.status === 'ARCHIVED' ? 'Đã lưu trữ' : 'Không hoạt động'}</span>
         </section>
         <div className="tk-class-folder">
           <ClassFolderTabs activeTab={activeTab} onTabChange={onTabChange} />

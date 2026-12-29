@@ -19,7 +19,7 @@ function classes(count) {
 }
 
 test('normalizes Vietnamese accents, case, and đ consistently', () => {
-  assert.equal(normalizeTeacherSearch('  ĐỊA lý — HỌC KỲ  '), 'dia ly — hoc ky')
+  assert.equal(normalizeTeacherSearch('  ĐỊA lý — HỌC KỲ  '), 'dia li — hoc ky')
   assert.equal(normalizeTeacherSearch('Đặng'), 'dang')
 })
 
@@ -29,6 +29,12 @@ test('searches only the loaded class fields and preserves API order', () => {
 
   assert.deepEqual(result.map((classroom) => classroom.id), ['class-2'])
   assert.deepEqual(filterTeacherClasses(loaded, ''), loaded)
+})
+
+test('teacher class search handles repeated spaces and the ly/li spelling', () => {
+  const rows = [{ id: 'a', subject: 'Hóa học Hunt' }, { id: 'b', subject: 'Địa Lí' }]
+  assert.deepEqual(filterTeacherClasses(rows, 'hoa  hoc').map(row => row.id), ['a'])
+  assert.deepEqual(filterTeacherClasses(rows, 'dia ly').map(row => row.id), ['b'])
 })
 
 test('paginates twenty classes without changing the selected ID', () => {

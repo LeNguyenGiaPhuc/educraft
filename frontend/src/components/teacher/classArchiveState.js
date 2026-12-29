@@ -11,6 +11,8 @@ export function normalizeTeacherSearch(value) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\bly\b/g, 'li')
 }
 
 export function classSearchText(classroom = {}) {

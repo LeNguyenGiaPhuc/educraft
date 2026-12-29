@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { useAdminScope } from './admin/registryHooks.js'
-import { buildClassPayload } from '../data/adminClass.js'
+import { buildClassPayload, isValidSchoolYear } from '../data/adminClass.js'
 import { registryFieldErrors } from '../data/adminRegistry.js'
 import AdminModal from './AdminModal.jsx'
 import { adminClassService } from '../services/adminClassService.js'
@@ -16,7 +16,7 @@ function AdminClassForm({ initialClass = null, teachers = [], onCancel, onSaved 
     id: initialClass?.code ?? initialClass?.id ?? '',
     name: initialClass?.subject ?? '',
     semester: initialClass?.semester ?? 'Học kỳ 1',
-    schoolYear: initialClass?.school_year ?? 'Năm học 2026–2027',
+    schoolYear: initialClass?.school_year ?? '2026 - 2027',
     teacherId: initialClass?.teacher_id ?? initialClass?.teacher?.id ?? initialClass?.teacherId ?? '',
     status: String(initialClass?.status ?? 'ACTIVE').toUpperCase(),
   })
@@ -30,6 +30,10 @@ function AdminClassForm({ initialClass = null, teachers = [], onCancel, onSaved 
   async function handleSubmit(event) {
     event.preventDefault()
     setErrors({})
+    if ((!isEdit || form.schoolYear.trim() !== initialClass.school_year) && !isValidSchoolYear(form.schoolYear)) {
+      setErrors({ schoolYear: 'Năm học phải có dạng 2026 - 2027 và năm sau lớn hơn năm trước 1.' })
+      return
+    }
 
     return scope.mutate('save', async () => {
       setSubmitting(true)
@@ -73,14 +77,14 @@ function AdminClassForm({ initialClass = null, teachers = [], onCancel, onSaved 
             </FormField>
 
             <FormField label="Năm học *" error={errors.schoolYear}>
-              <input value={form.schoolYear} onChange={(event) => updateField('schoolYear', event.target.value)} />
+              <input value={form.schoolYear} placeholder="2026 - 2027" onChange={(event) => updateField('schoolYear', event.target.value)} />
             </FormField>
 
             <FormField label="Giáo viên phụ trách" error={errors.teacherId}>
               <select value={form.teacherId} onChange={(event) => updateField('teacherId', event.target.value)}>
                 <option value="">Chưa phân công</option>
                 {teachers.filter((teacher) => teacher.status === 'ACTIVE' || (isEdit && teacher.id === initialClass.teacher_id)).map((teacher) => (
-                  <option key={teacher.id} value={teacher.id}>{teacher.full_name ?? teacher.name}{teacher.status !== 'ACTIVE' ? ` (${teacher.status})` : ''}</option>
+                  <option key={teacher.id} value={teacher.id}>{teacher.full_name ?? teacher.name}{teacher.status !== 'ACTIVE' ? ` (${teacher.status === 'LOCKED' ? 'Bị khóa' : teacher.status === 'PENDING' ? 'Chờ kích hoạt' : teacher.status})` : ''}</option>
                 ))}
               </select>
             </FormField>
