@@ -1,8 +1,12 @@
 export function validateAccountPassword(password, { required = false } = {}) {
   const value = String(password ?? '')
 
-  if (!value.trim()) {
+  if (!value) {
     return required ? 'Mật khẩu không được để trống.' : ''
+  }
+
+  if (!value.trim()) {
+    return 'Mật khẩu không được chỉ chứa khoảng trắng.'
   }
 
   if (value.length < 6) {

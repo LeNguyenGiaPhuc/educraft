@@ -7,7 +7,8 @@ import AdminModal from '../components/AdminModal.jsx'
 import FormField from '../components/kinetic/FormField.jsx'
 import { ApiError } from '../services/apiClient.js'
 import { adminAccountService } from '../services/adminAccountService.js'
-import { authService, ROLES, roleLabels } from '../services/authService.js'
+import { ROLES, roleLabels } from '../services/authService.js'
+import { useAuth } from '../contexts/useAuth.js'
 import { validateAccountPassword } from '../data/accountPassword.js'
 import {
   filterAdminAccounts,
@@ -43,21 +44,59 @@ function validateAccountFields(form, editing = false, originalUsername = '') {
 }
 
 async function fetchAccountPageData() {
-  const [accountRows, classRows, me] = await Promise.all([
+  const [accountRows, classRows] = await Promise.all([
     adminAccountService.listAccounts(),
     adminAccountService.listClasses(),
-    authService.me().catch(() => null),
   ])
 
-  return { accountRows, classRows, me }
+  return { accountRows, classRows }
 }
 
-export function AccountForm({ initialForm, onCancel, onSaved, isCurrentUser = false }) {
+function AccountPasswordField({ editing, value = '', onChange, error }) {
+  const [showPassword, setShowPassword] = useState(false)
+  const showSpaceWarning = value !== value.trim() && !validateAccountPassword(value) && !error
+  const descriptionId = error ? 'account-password-error' : showSpaceWarning ? 'account-password-warning' : undefined
+
+  return (
+    <div className="field-label">
+      <label htmlFor="account-password">{editing ? 'Mật khẩu mới (không bắt buộc)' : 'Mật khẩu'}</label>
+      <div className="password-row">
+        <input
+          aria-describedby={descriptionId}
+          aria-invalid={Boolean(error)}
+          autoComplete="new-password"
+          id="account-password"
+          type={showPassword ? 'text' : 'password'}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          aria-pressed={showPassword}
+          className="password-toggle-button"
+          onClick={() => setShowPassword((value) => !value)}
+          title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          type="button"
+        >
+          <svg aria-hidden="true" className="password-toggle-icon" viewBox="0 0 24 24">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+            <circle cx="12" cy="12" fill="none" r="3" stroke="currentColor" strokeWidth="2" />
+            {showPassword && <path d="M3 3l18 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />}
+          </svg>
+        </button>
+      </div>
+      {error && <small className="field-error" id="account-password-error">{error}</small>}
+      {showSpaceWarning && <small id="account-password-warning">Mật khẩu có khoảng trắng ở đầu hoặc cuối và sẽ được lưu nguyên văn.</small>}
+    </div>
+  )
+}
+
+export function AccountForm({ initialForm, onCancel, onSaved, currentUserId }) {
   const scope = useAdminScope()
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
-  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const roleLocked = Boolean(initialForm?.id) && (!currentUserId || currentUserId === initialForm.id)
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -80,7 +119,7 @@ export function AccountForm({ initialForm, onCancel, onSaved, isCurrentUser = fa
     }
     if (initialForm?.id && payload.username === initialForm.username) delete payload.username
 
-    if (form.password?.trim()) {
+    if (form.password) {
       payload.password = form.password
     }
 
@@ -123,43 +162,19 @@ export function AccountForm({ initialForm, onCancel, onSaved, isCurrentUser = fa
               <input value={form.username ?? ''} onChange={(event) => updateField('username', event.target.value)} />
             </FormField>
 
-            <div className="field-label">
-              <label htmlFor="account-password">{initialForm?.id ? 'Mật khẩu mới (không bắt buộc)' : 'Mật khẩu'}</label>
-              <div className="password-row">
-                <input
-                  aria-describedby={errors.password ? 'account-password-error' : undefined}
-                  aria-invalid={Boolean(errors.password)}
-                  autoComplete="new-password"
-                  id="account-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={form.password ?? ''}
-                  onChange={(event) => updateField('password', event.target.value)}
-                />
-                <button
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  aria-pressed={showPassword}
-                  className="password-toggle-button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  type="button"
-                >
-                  <svg aria-hidden="true" className="password-toggle-icon" viewBox="0 0 24 24">
-                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                    <circle cx="12" cy="12" fill="none" r="3" stroke="currentColor" strokeWidth="2" />
-                    {showPassword && <path d="M3 3l18 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />}
-                  </svg>
-                </button>
-              </div>
-              {errors.password && <small className="field-error" id="account-password-error">{errors.password}</small>}
-              {form.password && form.password !== form.password.trim() && <small>Mật khẩu có khoảng trắng ở đầu hoặc cuối và sẽ được lưu nguyên văn.</small>}
-            </div>
+            <AccountPasswordField
+              editing={Boolean(initialForm?.id)}
+              value={form.password}
+              onChange={value => updateField('password', value)}
+              error={errors.password}
+            />
 
             <FormField label="Họ và tên" error={errors.name}>
               <input value={form.name ?? ''} onChange={(event) => updateField('name', event.target.value)} />
             </FormField>
 
             <FormField label="Vai trò" error={errors.role}>
-              <select disabled={isCurrentUser} value={form.role} onChange={(event) => updateField('role', event.target.value)}>
+              <select disabled={roleLocked} value={form.role} onChange={(event) => updateField('role', event.target.value)}>
                 <option value={ROLES.ADMIN}>{roleLabels[ROLES.ADMIN]}</option>
                 <option value={ROLES.TEACHER}>{roleLabels[ROLES.TEACHER]}</option>
                 <option value={ROLES.STUDENT}>{roleLabels[ROLES.STUDENT]}</option>
@@ -185,6 +200,14 @@ export function AccountForm({ initialForm, onCancel, onSaved, isCurrentUser = fa
 }
 
 function AdminAccountsPage() {
+  const { user } = useAuth()
+  if (!user?.id) {
+    return <section className="admin-state-panel" role="alert">Không xác định được tài khoản đang đăng nhập. Vui lòng tải lại trang.</section>
+  }
+  return <AccountRegistry key={user.id} currentUserId={user.id} />
+}
+
+function AccountRegistry({ currentUserId }) {
   const scope = useAdminScope()
   const [busyId, setBusyId] = useState('')
   const [query, setQuery] = useState('')
@@ -197,13 +220,16 @@ function AdminAccountsPage() {
   const [notice, setNotice] = useState('')
   const [accounts, setAccounts] = useState([])
   const [classes, setClasses] = useState([])
-  const [currentUser, setCurrentUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   const loadData = useCallback(() => {
     return scope.read('load', fetchAccountPageData, {
-      success: ({accountRows,classRows,me}) => { setError(null); setAccounts(accountRows.map(normalizeAdminAccount)); setClasses(classRows.map(normalizeClass)); setCurrentUser(me) },
+      success: ({ accountRows, classRows }) => {
+        setError(null)
+        setAccounts(accountRows.map(normalizeAdminAccount))
+        setClasses(classRows.map(normalizeClass))
+      },
       error: error => setError(error.message ?? 'Không thể tải dữ liệu.'),
       settled: () => setLoading(false),
     })
@@ -237,7 +263,7 @@ function AdminAccountsPage() {
   }
 
   async function handleToggle(account) {
-    if (account.id === currentUser?.id) {
+    if (account.id === currentUserId) {
       setNotice('Không thể khóa tài khoản đang đăng nhập.')
       return
     }
@@ -258,7 +284,10 @@ function AdminAccountsPage() {
   }
 
   async function handleDelete(account) {
-    if(account.id===currentUser?.id) {setNotice('Không thể xóa tài khoản đang đăng nhập.');return}
+    if (account.id === currentUserId) {
+      setNotice('Không thể xóa tài khoản đang đăng nhập.')
+      return
+    }
     if(!window.confirm(`Bạn có chắc chắn muốn xóa tài khoản ${account.username} không?`))return
     return scope.mutate('account:'+account.id, async()=>{setBusyId(account.id);return adminAccountService.deleteAccount(account.id)}, {
       success: async()=>{setNotice(`Đã xóa tài khoản ${account.username}.`);await loadData()},
@@ -369,8 +398,8 @@ function AdminAccountsPage() {
                     <td data-label="Thao tác">
                       <div className="admin-table-actions">
                         <button className="button button-outline" type="button" disabled={busyId === account.id} onClick={() => openEdit(account)}>Chỉnh sửa</button>
-                        <button className="button button-ghost" type="button" disabled={busyId === account.id || currentUser?.id === account.id} onClick={() => handleToggle(account)}>{account.status === 'locked' || account.status === 'pending' ? 'Kích hoạt' : 'Khóa'}</button>
-                        <button className="button button-danger" type="button" disabled={busyId === account.id || currentUser?.id === account.id} onClick={() => handleDelete(account)}>Xóa</button>
+                        <button className="button button-ghost" type="button" disabled={busyId === account.id || currentUserId === account.id} onClick={() => handleToggle(account)}>{account.status === 'locked' || account.status === 'pending' ? 'Kích hoạt' : 'Khóa'}</button>
+                        <button className="button button-danger" type="button" disabled={busyId === account.id || currentUserId === account.id} onClick={() => handleDelete(account)}>Xóa</button>
                       </div>
                     </td>
                   </tr>
@@ -384,7 +413,7 @@ function AdminAccountsPage() {
 
       {showAccountForm && (
         <AccountForm
-          isCurrentUser={Boolean(editingAccount && editingAccount.id === currentUser?.id)}
+          currentUserId={currentUserId}
           initialForm={editingAccount ? { email: editingAccount.email ?? '', username: editingAccount.username, password: '', name: editingAccount.name, role: editingAccount.role, id: editingAccount.id } : { email: '', username: '', name: '', password: '', role: ROLES.STUDENT, id: '' }}
           onCancel={() => setShowAccountForm(false)}
           onSaved={handleSaved}

@@ -6,9 +6,12 @@ select count(*), count(*) filter (where status = 'FAILED'), count(*) filter (whe
 from public.ai_usage_logs
 where (from_day is null or (created_at at time zone 'Asia/Ho_Chi_Minh')::date >= from_day)
 and (to_day is null or (created_at at time zone 'Asia/Ho_Chi_Minh')::date <= to_day)
-and (target_model is null or position(lower(target_model) in lower(model_name)) > 0)
-and (target_provider is null or position(lower(target_provider) in lower(provider)) > 0);
+-- Dropdowns send the original log values. Match exactly, including case.
+and (target_model is null or model_name = target_model)
+and (target_provider is null or provider = target_provider);
 $$;
+revoke all on function public.get_ai_usage_summary_filtered(date,date,text,text) from public, anon, authenticated;
+grant execute on function public.get_ai_usage_summary_filtered(date,date,text,text) to service_role;
 create or replace function public.get_ai_usage_filter_options()
 returns jsonb language sql stable set search_path = public as $$
   select jsonb_build_object(
@@ -16,6 +19,6 @@ returns jsonb language sql stable set search_path = public as $$
     'providers', coalesce((select jsonb_agg(v order by v) from (select distinct provider as v from public.ai_usage_logs where provider is not null and provider <> '') p), '[]'::jsonb)
   );
 $$;
-revoke all on function public.get_ai_usage_filter_options() from public;
+revoke all on function public.get_ai_usage_filter_options() from public, anon, authenticated;
 grant execute on function public.get_ai_usage_filter_options() to service_role;
 commit;

@@ -45,6 +45,30 @@ test('account create/edit keep role default, optional edit password and native r
  assert.match(edit,/value="STUDENT" selected/)
  assert.doesNotMatch(edit,/bulk|localStorage/)
 })
+test('account controls are unavailable without a verified current user ID', async () => {
+ const { default: Page } = await vite.ssrLoadModule('/src/pages/AdminAccountsPage.jsx')
+ const { default: AuthContext } = await vite.ssrLoadModule('/src/contexts/AuthContext.js')
+ const html = renderToStaticMarkup(React.createElement(AuthContext.Provider,
+  {value: {user: {role: 'ADMIN'}}}, React.createElement(Page)))
+ assert.match(html, /role="alert"/)
+ assert.doesNotMatch(html, /<button/)
+})
+
+test('account role can only be changed for another user or during creation', () => {
+ const initialForm = {id: 'admin-id', role: 'ADMIN'}
+ for (const currentUserId of ['admin-id', undefined]) {
+  assert.match(render(AccountForm, {initialForm, currentUserId}), /<select[^>]*disabled/)
+ }
+ assert.doesNotMatch(render(AccountForm, {initialForm, currentUserId: 'other-id'}), /<select[^>]*disabled/)
+ assert.doesNotMatch(render(AccountForm, {initialForm: {role: 'STUDENT'}}), /<select[^>]*disabled/)
+})
+
+test('password preservation hint appears only for actual passwords with outer spaces', () => {
+ const form = password => render(AccountForm, {initialForm: {id: 'other', role: 'STUDENT', password}})
+ assert.doesNotMatch(form('      '), /lưu nguyên văn/)
+ assert.match(form(' 123456 '), /lưu nguyên văn/)
+})
+
 test('class form preserves an archived class status when editing metadata',()=>{
  assert.equal(typeof buildClassPayload,'function')
  assert.deepEqual(buildClassPayload({
