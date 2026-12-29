@@ -71,7 +71,8 @@ test('account deletion refuses assigned classes and memberships', async () => {
       [table]: [{ count: 1, error: null }],
     } })
     const service = createAccountService({ adminClient: client })
-    await assert.rejects(service.deleteAccount(adminAuth(client), teacherId), error => error.code === 'ACCOUNT_HAS_HISTORY')
+    await assert.rejects(service.deleteAccount(adminAuth(client), teacherId), error =>
+      error.code === 'ACCOUNT_HAS_HISTORY' && (table !== 'classes' || /đang phụ trách lớp học/u.test(error.message)))
   }
 })
 
@@ -79,6 +80,15 @@ test('account creation and update reject whitespace inside usernames', () => {
   const valid = { username: 'qa_test', full_name: 'QA Test', email: 'qa@example.com', password: 'Test123!', role: 'STUDENT' }
   assert.equal(createAccountSchema.body.safeParse(valid).success, true)
   for (const username of ['qa test space', 'qa\ttest', '   ']) {
+    assert.equal(createAccountSchema.body.safeParse({ ...valid, username }).success, false)
+    assert.equal(updateAccountSchema.body.safeParse({ username }).success, false)
+  }
+})
+
+test('username validation accepts ASCII identifiers and rejects accented or special characters', () => {
+  const valid = { username: 'qa.User-1', full_name: 'QA Test', email: 'qa@example.com', password: 'Test123!', role: 'STUDENT' }
+  assert.equal(createAccountSchema.body.safeParse(valid).success, true)
+  for (const username of ['nguyễn', 'test!@#']) {
     assert.equal(createAccountSchema.body.safeParse({ ...valid, username }).success, false)
     assert.equal(updateAccountSchema.body.safeParse({ username }).success, false)
   }

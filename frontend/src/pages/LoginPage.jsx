@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import LandingShowcase from '../components/landing/LandingShowcase.jsx'
-import FormField from '../components/kinetic/FormField.jsx'
 import { useAuth } from '../contexts/useAuth.js'
 import { authService, getRoleHome, ROLES } from '../services/authService.js'
 
@@ -34,7 +33,7 @@ function validateLoginFields(form) {
   const email = String(form.email ?? '').trim()
   if (!email) errors.email = 'Email không được để trống.'
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Email không hợp lệ.'
-  if (!form.password) errors.password = 'Nhập mật khẩu.'
+  if (!form.password.trim()) errors.password = 'Nhập mật khẩu.'
   return errors
 }
 
@@ -221,17 +220,18 @@ function LoginPage() {
           </a>
           <div className="login-method-divider" aria-hidden="true">hoặc dùng email</div>
           <div className="form-field">
-            <FormField label="Email" error={fieldErrors.email}>
+            <label htmlFor="login-email">Email</label>
             <input
               autoComplete="username"
-              aria-describedby={status.tone === 'error' ? 'login-result' : undefined}
+              aria-describedby={fieldErrors.email ? 'login-email-error' : status.tone === 'error' ? 'login-result' : undefined}
+              aria-invalid={Boolean(fieldErrors.email)}
               id="login-email"
               onBlur={() => blurField('email')}
               onChange={(event) => updateField('email', event.target.value)}
               type="email"
               value={form.email}
             />
-            </FormField>
+            {fieldErrors.email && <small className="field-error" id="login-email-error">{fieldErrors.email}</small>}
           </div>
           <div className="form-field">
             <label htmlFor="login-password">Mật khẩu</label>

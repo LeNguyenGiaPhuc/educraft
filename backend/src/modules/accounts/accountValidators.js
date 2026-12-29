@@ -4,6 +4,7 @@ const usernameSchema = z.string().trim()
   .min(1, 'Tên đăng nhập không được để trống.')
   .max(50, 'Tên đăng nhập quá dài.')
   .refine(value => !/\s/u.test(value), 'Tên đăng nhập không được chứa khoảng trắng.')
+  .refine(value => /^[A-Za-z0-9._-]+$/u.test(value), 'Tên đăng nhập chỉ được chứa chữ không dấu, số, dấu chấm, gạch dưới và gạch ngang.')
 
 export const accountIdParamsSchema = {
   params: z.object({
