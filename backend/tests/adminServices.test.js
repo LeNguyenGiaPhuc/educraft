@@ -71,7 +71,8 @@ test('account deletion refuses assigned classes and memberships', async () => {
       [table]: [{ count: 1, error: null }],
     } })
     const service = createAccountService({ adminClient: client })
-    await assert.rejects(service.deleteAccount(adminAuth(client), teacherId), error => error.code === 'ACCOUNT_HAS_HISTORY')
+    await assert.rejects(service.deleteAccount(adminAuth(client), teacherId), error =>
+      error.code === 'ACCOUNT_HAS_HISTORY' && (table !== 'classes' || /đang phụ trách lớp học/u.test(error.message)))
   }
 })
 
