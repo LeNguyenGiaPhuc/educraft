@@ -84,6 +84,15 @@ test('account creation and update reject whitespace inside usernames', () => {
   }
 })
 
+test('username validation accepts ASCII identifiers and rejects accented or special characters', () => {
+  const valid = { username: 'qa.User-1', full_name: 'QA Test', email: 'qa@example.com', password: 'Test123!', role: 'STUDENT' }
+  assert.equal(createAccountSchema.body.safeParse(valid).success, true)
+  for (const username of ['nguyễn', 'test!@#']) {
+    assert.equal(createAccountSchema.body.safeParse({ ...valid, username }).success, false)
+    assert.equal(updateAccountSchema.body.safeParse({ username }).success, false)
+  }
+})
+
 test('duplicate username reports the username conflict and rolls back the Auth user', async () => {
   const userClient = createClient({ plans: { profiles: [{ data: [], error: null }] } })
   const deleted = []

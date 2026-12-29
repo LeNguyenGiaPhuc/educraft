@@ -24,7 +24,7 @@ function normalizeClass(item) {
   }
 }
 
-function validateAccountFields(form, editing = false) {
+function validateAccountFields(form, editing = false, originalUsername = '') {
   const errors = {}
   const email = String(form.email ?? '').trim()
   const username = String(form.username ?? '').trim()
@@ -33,7 +33,8 @@ function validateAccountFields(form, editing = false) {
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Email không hợp lệ.'
   if (!username) errors.username = 'Tên đăng nhập không được để trống.'
   else if (username.length > 50) errors.username = 'Tên đăng nhập quá dài.'
-  else if (/\s/u.test(username)) errors.username = 'Tên đăng nhập không được chứa khoảng trắng.'
+  else if (!(editing && username === originalUsername) && /\s/u.test(username)) errors.username = 'Tên đăng nhập không được chứa khoảng trắng.'
+  else if (!(editing && username === originalUsername) && !/^[A-Za-z0-9._-]+$/u.test(username)) errors.username = 'Tên đăng nhập chỉ được chứa chữ không dấu, số, dấu chấm, gạch dưới và gạch ngang.'
   if (!name) errors.name = 'Họ tên không được để trống.'
   else if (name.length > 120) errors.name = 'Họ tên quá dài.'
   const passwordError = validateAccountPassword(form.password, { required: !editing })
@@ -51,7 +52,7 @@ async function fetchAccountPageData() {
   return { accountRows, classRows, me }
 }
 
-export function AccountForm({ initialForm, onCancel, onSaved }) {
+export function AccountForm({ initialForm, onCancel, onSaved, isCurrentUser = false }) {
   const scope = useAdminScope()
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
@@ -65,7 +66,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    const validationErrors = validateAccountFields(form, Boolean(initialForm?.id))
+    const validationErrors = validateAccountFields(form, Boolean(initialForm?.id), initialForm?.username)
     setErrors(validationErrors)
     if (Object.keys(validationErrors).length) {
       return
@@ -77,6 +78,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
       full_name: form.name?.trim(),
       role: form.role,
     }
+    if (initialForm?.id && payload.username === initialForm.username) delete payload.username
 
     if (form.password?.trim()) {
       payload.password = form.password
@@ -149,6 +151,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
                 </button>
               </div>
               {errors.password && <small className="field-error" id="account-password-error">{errors.password}</small>}
+              {form.password && form.password !== form.password.trim() && <small>Mật khẩu có khoảng trắng ở đầu hoặc cuối và sẽ được lưu nguyên văn.</small>}
             </div>
 
             <FormField label="Họ và tên" error={errors.name}>
@@ -156,7 +159,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
             </FormField>
 
             <FormField label="Vai trò" error={errors.role}>
-              <select value={form.role} onChange={(event) => updateField('role', event.target.value)}>
+              <select disabled={isCurrentUser} value={form.role} onChange={(event) => updateField('role', event.target.value)}>
                 <option value={ROLES.ADMIN}>{roleLabels[ROLES.ADMIN]}</option>
                 <option value={ROLES.TEACHER}>{roleLabels[ROLES.TEACHER]}</option>
                 <option value={ROLES.STUDENT}>{roleLabels[ROLES.STUDENT]}</option>
@@ -166,7 +169,7 @@ export function AccountForm({ initialForm, onCancel, onSaved }) {
             <div className="admin-form-help">
               <strong>Phân công lớp</strong>
               <p>Admin phân công giáo viên tại màn hình Quản lý lớp học. Học sinh được thêm bằng danh sách lớp hoặc file Excel.</p>
-              <p>Tài khoản mới sẽ ở trạng thái chờ kích hoạt. Admin có thể đặt mật khẩu tại đây; mật khẩu không được lưu trong danh sách hoặc file Excel.</p>
+              <p>{initialForm?.id ? 'Admin có thể đặt mật khẩu mới tại đây.' : 'Tài khoản mới sẽ ở trạng thái chờ kích hoạt. Admin có thể đặt mật khẩu tại đây.'} Mật khẩu không được lưu trong danh sách hoặc file Excel.</p>
             </div>
           </fieldset>
 
@@ -284,12 +287,12 @@ function AdminAccountsPage() {
         <div className="admin-filter-row">
           <label className="search-box">
             <span>Tìm kiếm</span>
-            <input value={query} placeholder="Tìm theo tên tài khoản, họ tên hoặc email..." onChange={(event) => setQuery(event.target.value)} />
+            <input value={query} placeholder="Tìm theo tên tài khoản, họ tên hoặc email..." onChange={(event) => { page.setPage(1); setQuery(event.target.value) }} />
           </label>
 
           <label className="search-box">
             <span>Vai trò</span>
-            <select value={role} onChange={(event) => setRole(event.target.value)}>
+            <select value={role} onChange={(event) => { page.setPage(1); setRole(event.target.value) }}>
               <option value="all">Tất cả</option>
               <option value={ROLES.ADMIN}>{roleLabels[ROLES.ADMIN]}</option>
               <option value={ROLES.TEACHER}>{roleLabels[ROLES.TEACHER]}</option>
@@ -299,14 +302,14 @@ function AdminAccountsPage() {
 
           <label className="search-box">
             <span>Lớp học</span>
-            <select value={classId} onChange={(event) => setClassId(event.target.value)}>
+            <select value={classId} onChange={(event) => { page.setPage(1); setClassId(event.target.value) }}>
               <option value="all">Tất cả lớp</option>
               {classes.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.code}</option>)}
             </select>
           </label>
           <label className="search-box">
             <span>Trạng thái</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select value={status} onChange={(event) => { page.setPage(1); setStatus(event.target.value) }}>
               <option value="all">Tất cả trạng thái</option>
               <option value="pending">Chờ kích hoạt</option>
               <option value="active">Hoạt động</option>
@@ -381,6 +384,7 @@ function AdminAccountsPage() {
 
       {showAccountForm && (
         <AccountForm
+          isCurrentUser={Boolean(editingAccount && editingAccount.id === currentUser?.id)}
           initialForm={editingAccount ? { email: editingAccount.email ?? '', username: editingAccount.username, password: '', name: editingAccount.name, role: editingAccount.role, id: editingAccount.id } : { email: '', username: '', name: '', password: '', role: ROLES.STUDENT, id: '' }}
           onCancel={() => setShowAccountForm(false)}
           onSaved={handleSaved}

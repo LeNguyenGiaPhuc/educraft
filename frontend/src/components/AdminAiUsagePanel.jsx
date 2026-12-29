@@ -58,6 +58,7 @@ export default function AdminAiUsagePanel() {
       <label>Model <input value={filters.model} onChange={event => setFilters(current => ({ ...current, model: event.target.value }))} /></label>
       <label>Provider <input value={filters.provider} onChange={event => setFilters(current => ({ ...current, provider: event.target.value }))} /></label>
       <button type="submit">Lọc thống kê</button>
+      <button type="button" onClick={() => { setFilters({ from: '', to: '', model: '', provider: '' }); setApplied({}); setState({ status: 'loading' }) }}>Đặt lại</button>
     </form>
     <AiUsageContent state={state} />
   </> : null

@@ -448,7 +448,10 @@ export function createAccountService({ adminClient } = {}) {
       for (const result of [submissions, reviews, classes, memberships]) {
         if (result.error) throw result.error
       }
-      if ([submissions, reviews, classes, memberships].some(result => (result.count ?? 0) > 0)) {
+      if ((classes.count ?? 0) > 0) {
+        throw new AppError(409, 'ACCOUNT_HAS_HISTORY', 'Tài khoản đang phụ trách lớp học nên không thể xóa.')
+      }
+      if ([submissions, reviews, memberships].some(result => (result.count ?? 0) > 0)) {
         throw new AppError(409, 'ACCOUNT_HAS_HISTORY', HISTORY_MESSAGE)
       }
 
