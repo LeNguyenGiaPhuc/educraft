@@ -42,10 +42,12 @@ export default function AdminAiUsagePanel() {
   const [filters, setFilters] = useState({ from: '', to: '', model: '', provider: '' })
   const [applied, setApplied] = useState({})
   const [options, setOptions] = useState({ models: [], providers: [] })
+  const [optionsError, setOptionsError] = useState(false)
   useEffect(() => {
     if (!allowed) return
     let active = true
-    aiUsageService.getFilterOptions().then(data => { if (active) setOptions(data) }).catch(() => {})
+    aiUsageService.getFilterOptions().then(data => { if (active) { setOptions(data); setOptionsError(false) } })
+      .catch(() => { if (active) setOptionsError(true) })
     return () => { active = false }
   }, [allowed])
   useEffect(() => {
@@ -62,11 +64,18 @@ export default function AdminAiUsagePanel() {
     <form className="admin-ai-usage-filters" onSubmit={event => { event.preventDefault(); setApplied({ ...filters }); setState({ status: 'loading' }) }}>
       <label>Từ ngày <input type="date" value={filters.from} onChange={event => setFilters(current => ({ ...current, from: event.target.value }))} /></label>
       <label>Đến ngày <input type="date" value={filters.to} onChange={event => setFilters(current => ({ ...current, to: event.target.value }))} /></label>
-      <label>Model <input list="ai-model-options" value={filters.model} onChange={event => setFilters(current => ({ ...current, model: event.target.value }))} /><datalist id="ai-model-options">{(options.models ?? []).map(value => <option key={value} value={value} />)}</datalist></label>
-      <label>Provider <input list="ai-provider-options" value={filters.provider} onChange={event => setFilters(current => ({ ...current, provider: event.target.value }))} /><datalist id="ai-provider-options">{(options.providers ?? []).map(value => <option key={value} value={value} />)}</datalist></label>
+      <label>Model <select value={filters.model} onChange={event => setFilters(current => ({ ...current, model: event.target.value }))}>
+        <option value="">Tất cả model</option>
+        {(options.models ?? []).map(value => <option key={value} value={value}>{value}</option>)}
+      </select></label>
+      <label>Provider <select value={filters.provider} onChange={event => setFilters(current => ({ ...current, provider: event.target.value }))}>
+        <option value="">Tất cả provider</option>
+        {(options.providers ?? []).map(value => <option key={value} value={value}>{value}</option>)}
+      </select></label>
       <button type="submit">Lọc thống kê</button>
       <button type="button" onClick={() => { setFilters({ from: '', to: '', model: '', provider: '' }); setApplied({}); setState({ status: 'loading' }) }}>Đặt lại</button>
     </form>
+    {optionsError && <p role="alert">Không thể tải danh sách model và provider. Vui lòng thử lại sau.</p>}
     <AiUsageContent state={state} />
   </> : null
 }
