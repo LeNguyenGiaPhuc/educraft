@@ -2,7 +2,14 @@ import { mapClassAssignment } from './classAssignmentArchive.js'
 
 export async function loadClassDetail(classId, classroomRequest, assignmentsRequest) {
   const [classroom, assignments] = await Promise.all([classroomRequest, assignmentsRequest])
-  return { status: 'success', classId, classroom, assignments: (assignments ?? []).map(item => mapClassAssignment(item)) }
+  // The parent route can stay mounted while assignments are created or deleted.
+  const rows = (assignments ?? []).map(item => mapClassAssignment(item))
+  return {
+    status: 'success',
+    classId,
+    classroom: { ...classroom, assignmentCount: rows.length },
+    assignments: rows,
+  }
 }
 
 // Render guard runs before effects: data from A cannot flash on route B.

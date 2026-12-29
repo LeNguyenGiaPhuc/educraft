@@ -47,7 +47,8 @@
 .teacher-kinetic-shell .tk-assignment-table th:last-child { width: 14%; }
 .teacher-kinetic-shell .tk-assignment-title strong { display: block; color: var(--tk-navy); font-size: 15px; font-weight: 600; line-height: 1.5; }
 .teacher-kinetic-shell .tk-record-position { display: block; margin-bottom: 5px; color: var(--tk-russet); font: 700 12px/1.2 var(--tk-font-display); }
-.teacher-kinetic-shell .tk-record-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; white-space: nowrap; color: var(--tk-navy); font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
+.teacher-kinetic-shell .tk-record-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--tk-navy); font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
+.teacher-kinetic-shell .tk-assignment-table .tk-record-link { white-space: nowrap; }
 .teacher-kinetic-shell .tk-record-link:hover { color: var(--tk-russet); }
 .teacher-kinetic-shell .tk-record-link:active { transform: translate(1px, 1px); }
 .teacher-kinetic-shell .tk-assignment-status { display: inline-block; padding: 4px 8px; border: 1px solid var(--tk-line); color: var(--tk-navy); font-size: 12px; font-weight: 500; }
@@ -65,6 +66,8 @@
 .teacher-kinetic-shell .tk-roster-table th:nth-child(3) { width: 24%; }
 .teacher-kinetic-shell .tk-roster-table th:last-child { width: 28%; }
 @media (max-width: 1100px) {
+  .teacher-kinetic-shell .tk-assignment-table th:first-child { width: auto; }
+  .teacher-kinetic-shell .tk-assignment-table th:last-child { width: 136px; }
   .teacher-kinetic-shell .tk-class-detail .page-container { width: calc(100% - 48px); }
   .teacher-kinetic-shell .tk-class-dossier-heading { grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr); padding: 20px; }
   .teacher-kinetic-shell .tk-class-header-status { justify-self: start; }
@@ -101,6 +104,7 @@
   .teacher-kinetic-shell .tk-class-section-heading .tk-button { min-height: 44px; padding: 10px 14px; font-size: 13px; }
   .teacher-kinetic-shell .tk-assignment-tools { flex-direction: column; align-items: stretch; gap: 14px; }
   .teacher-kinetic-shell .tk-assignment-filter { flex: 0 0 auto; }
+  .teacher-kinetic-shell .tk-assignment-table td:last-child { grid-column: 1 / -1; }
   .teacher-kinetic-shell .tk-assignment-table tbody tr { padding: 16px 12px; gap: 14px 12px; }
   .teacher-kinetic-shell .tk-assignment-pagination { font-size: 12px; }
   .teacher-kinetic-shell .tk-assignment-pagination nav { width: 100%; justify-content: space-between; gap: 8px; }

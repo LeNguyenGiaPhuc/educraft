@@ -677,6 +677,8 @@
 }
 
 .admin-import-panel .student-import-preview-wrap {
+  max-height: 45vh;
+  overflow: auto;
   margin-top: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -692,6 +694,7 @@
 }
 
 .admin-import-panel .student-import-preview td {
+  overflow-wrap: anywhere;
   color: var(--ink);
 }
 
@@ -903,6 +906,7 @@
   }
 
   .admin-import-panel .student-import-preview-wrap {
+    max-height: none;
     overflow: visible;
   }
 

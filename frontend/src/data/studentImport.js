@@ -15,7 +15,7 @@ function findColumn(headers, aliases) {
   return headers.findIndex((header) => aliases.includes(normalizeHeader(header)))
 }
 
-export function parseStudentRows(rows = []) {
+export function parseStudentRows(rows = [], firstRow = 1) {
   if (!Array.isArray(rows) || rows.length === 0) {
     return {
       rows: [],
@@ -23,7 +23,11 @@ export function parseStudentRows(rows = []) {
     }
   }
 
-  const [headerRow, ...dataRows] = rows
+  const headerIndex = rows.findIndex(row => row.some(cell => String(cell ?? '').trim()))
+  if (headerIndex < 0) return { rows: [], errors: [{ rowNumber: firstRow, message: 'File Excel không có dữ liệu.' }] }
+  const headerNumber = firstRow + headerIndex
+  const headerRow = rows[headerIndex]
+  const dataRows = rows.slice(headerIndex + 1)
   const numberColumn = findColumn(headerRow, [
     'stt',
     'so thu tu',
@@ -40,13 +44,13 @@ export function parseStudentRows(rows = []) {
 
   const headerErrors = []
   if (nameColumn === -1) {
-    headerErrors.push({ rowNumber: 1, message: 'File phải có cột Họ và tên.' })
+    headerErrors.push({ rowNumber: headerNumber, message: 'File phải có cột Họ và tên.' })
   }
 
   if (numberColumn === -1) {
-    headerErrors.push({ rowNumber: 1, message: 'File phải có cột STT.' })
+    headerErrors.push({ rowNumber: headerNumber, message: 'File phải có cột STT.' })
   }
-  if (emailColumn === -1) headerErrors.push({ rowNumber: 1, message: 'File phải có cột Email.' })
+  if (emailColumn === -1) headerErrors.push({ rowNumber: headerNumber, message: 'File phải có cột Email.' })
 
   if (headerErrors.length > 0) {
     return { rows: [], errors: headerErrors }
@@ -56,7 +60,7 @@ export function parseStudentRows(rows = []) {
     studentNumber: row[numberColumn],
     name: row[nameColumn],
     email: row[emailColumn],
-    rowNumber: index + 2,
+    rowNumber: headerNumber + index + 1,
   }))
   return validateRosterRows(parsedRows)
 }
@@ -77,6 +81,7 @@ function normalizeStudentNumber(value) {
 
 function validateRosterRows(rows = []) {
   const normalizedRows = []
+  const invalidRows = []
   const errors = []
   const seenNumbers = new Set()
   const seenEmails = new Set()
@@ -121,6 +126,7 @@ function validateRosterRows(rows = []) {
     }
 
     if (rowErrors.length > 0) {
+      invalidRows.push({ studentNumber, name, email, rowNumber })
       rowErrors.forEach((message) => errors.push({ rowNumber, message }))
       return
     }
@@ -130,10 +136,10 @@ function validateRosterRows(rows = []) {
     normalizedRows.push({ studentNumber, name, email, rowNumber })
   })
 
-  if (normalizedRows.length > 100) {
+  if (normalizedRows.length + invalidRows.length > 100) {
     errors.push({ rowNumber: 1, message: 'Mỗi lần chỉ được import tối đa 100 học sinh.' })
   }
-  return { rows: normalizedRows, errors }
+  return { rows: normalizedRows, errors, ...(invalidRows.length ? { invalidRows } : {}) }
 }
 
 export function planRosterImport(rows, students = []) {
@@ -147,9 +153,31 @@ export function planRosterImport(rows, students = []) {
     if (kind === 'conflict') {
       errors.push({ rowNumber: row.rowNumber, message: 'Số thứ tự học sinh đã tồn tại trong lớp.' })
     }
-    return { email: row.email, kind }
+    return { ...row, kind }
   })
   return { entries, errors }
+}
+
+export function buildRosterPreview({ rows, invalidRows = [], errors, warnings = [] }, students = []) {
+  const plan = planRosterImport(rows, students)
+  const allErrors = [...errors, ...plan.errors]
+  if (!rows.length && !allErrors.length) {
+    allErrors.push({ rowNumber: 1, message: 'File không có học sinh để import.' })
+  }
+
+  // A repeated email or STT cannot identify a row in a mixed file.
+  const messages = new Map()
+  for (const { rowNumber, message } of errors) {
+    if (!messages.has(rowNumber)) messages.set(rowNumber, [])
+    messages.get(rowNumber).push(message)
+  }
+  const entries = [...plan.entries, ...invalidRows]
+    .sort((a, b) => a.rowNumber - b.rowNumber)
+    .map(row => messages.has(row.rowNumber)
+      ? { ...row, kind: 'invalid', message: messages.get(row.rowNumber).join(' ') }
+      : row)
+
+  return { entries, errors: allErrors, warnings, canImport: rows.length > 0 && !allErrors.length }
 }
 
 export async function readStudentExcel(file) {
@@ -184,8 +212,8 @@ export async function readStudentExcel(file) {
     defval: '',
   })
 
-  const result = parseStudentRows(rows)
   const range = sheet['!ref'] ? XLSX.utils.decode_range(sheet['!ref']) : null
+  const result = parseStudentRows(rows, (range?.s.r ?? 0) + 1)
   if (range) {
     for (let row = range.s.r + 1; row <= range.e.r; row += 1) {
       for (let col = range.s.c; col <= range.e.c; col += 1) {

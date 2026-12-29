@@ -131,6 +131,7 @@
 :is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) :is(.student-import-errors,.student-import-status-error) { background:#f3dfdb; color:var(--ar-russet); border:1px solid var(--ar-russet); border-radius:0; }
 :is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) .student-import-status-success { background:#e3eedf; color:#56704f; }
 :is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) .student-import-preview { background:var(--ar-paper); border:1px solid var(--ar-navy); border-radius:0; }
+:is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) .student-import-preview :is(.import-result-invalid,.import-result-conflict) { color:#912e20; background:#fcebe6; }
 :is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) .student-import-preview th { background:var(--ar-deep); color:var(--ar-paper); }
 :is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) .student-import-summary span:first-child { background:var(--ar-stock); color:var(--ar-navy); }
 :is(.admin-shell.admin-kinetic,.admin-modal.admin-kinetic,.ar-neutral.admin-kinetic) .student-import-picker:focus-within { outline:3px solid var(--ar-russet); outline-offset:3px; }

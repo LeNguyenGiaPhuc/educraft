@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useAdminScope } from './admin/registryHooks.js'
 import { adminClassService } from '../services/adminClassService.js'
 import { ApiError } from '../services/apiClient.js'
-import { planRosterImport, readStudentExcel } from '../data/studentImport.js'
+import { buildRosterPreview, readStudentExcel } from '../data/studentImport.js'
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 
@@ -28,9 +28,7 @@ function ImportErrors({ errors }) {
 }
 
 function entryLabel(entry) {
-  if (!entry) {
-    return 'Không hợp lệ'
-  }
+  if (entry.kind === 'invalid') return entry.message
 
   if (entry.kind === 'ready') {
     return 'Hợp lệ, sẵn sàng import'
@@ -40,7 +38,7 @@ function entryLabel(entry) {
     return 'STT đã tồn tại trong lớp'
   }
 
-  return 'Đã có trong lớp'
+  return 'Đã có trong lớp, bỏ qua'
 }
 
 function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
@@ -97,37 +95,11 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
     setStatus('loading')
 
     return scope.read('file',()=>readStudentExcel(file), { success: result => {
-      const validationErrors = [...result.errors]
-
-      if (result.rows.some((row) => !row.studentNumber)) {
-        validationErrors.push({ rowNumber: 1, message: 'File phải có cột STT.' })
-      }
-      if (result.rows.length === 0 && validationErrors.length === 0) validationErrors.push({ rowNumber: 1, message: 'File không có học sinh để import.' })
-
-      let plan = null
-      if (validationErrors.length === 0 && result.rows.length > 0) {
-        const { entries, errors: rosterErrors } = planRosterImport(result.rows, students)
-        validationErrors.push(...rosterErrors)
-        plan = {
-          summary: {
-            total: result.rows.length,
-          },
-          errors: validationErrors,
-          warnings: result.warnings ?? [],
-          entries,
-        }
-      }
-
-      setPreview(plan ? { ...plan, rows: result.rows } : null)
-      setErrors(validationErrors)
-      setStatus(validationErrors.length === 0 && result.rows.length > 0 ? 'preview' : 'error')
-      setMessage(
-        result.rows.length > 0
-          ? validationErrors.length === 0
-            ? `Đã đọc ${result.rows.length} học sinh. Kiểm tra lại trước khi lưu.`
-            : 'File đã đọc được nhưng còn lỗi cần xử lý trước khi import.'
-          : '',
-      )
+      const plan = buildRosterPreview(result, students)
+      setPreview(plan)
+      setErrors(plan.errors)
+      setStatus(plan.canImport ? 'preview' : 'error')
+      setMessage(plan.canImport ? 'Kiểm tra lại danh sách trước khi xác nhận import.' : '')
     }, error: error => {
       setStatus('error')
       setMessage(error instanceof Error ? error.message : 'Không thể đọc file Excel.')
@@ -135,14 +107,14 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
   }
 
   async function handleImport() {
-    if (!preview || preview.rows.length === 0 || preview.errors.length > 0) {
+    if (!preview?.canImport || status === 'submitting') {
       return
     }
 
     return scope.mutate('import', async()=>{
       setStatus('submitting')
       return adminClassService.importStudents(classId, {
-        students: preview.rows.map((row) => ({
+        students: preview.entries.map((row) => ({
           studentNumber: row.studentNumber,
           name: row.name,
           email: row.email,
@@ -183,8 +155,6 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
       inputRef.current.value = ''
     }
   }
-
-  const entryByEmail = new Map((preview?.entries ?? []).map((entry) => [entry.email, entry]))
 
   return (
     <section className="student-import-panel admin-import-panel" aria-labelledby="student-import-title">
@@ -252,17 +222,18 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
         </div>
       )}
 
-      {preview && preview.rows.length > 0 && (status === 'preview' || status === 'submitting' || status === 'error') && (
+      {preview && preview.entries.length > 0 && (status === 'preview' || status === 'submitting' || status === 'error') && (
         <div className="student-import-preview">
           <strong>Xem trước danh sách</strong>
           <div className="student-import-summary">
-            <span>{preview.summary.total} dòng đã đọc</span>
+            <span>{preview.entries.length} dòng đã đọc</span>
             <span>Hệ thống sẽ kiểm tra tài khoản và lớp khi xác nhận import</span>
           </div>
           <div className="student-import-preview-wrap">
             <table>
               <thead>
                 <tr>
+                  <th>Dòng</th>
                   <th>STT</th>
                   <th>Họ và tên</th>
                   <th>Email</th>
@@ -270,28 +241,28 @@ function StudentImportPanel({ classId, students = [], onCancel, onImported }) {
                 </tr>
               </thead>
               <tbody>
-                {preview.rows.slice(0, 8).map((student) => {
-                  const entry = entryByEmail.get(student.email)
-                  return (
-                    <tr key={`${student.studentNumber}-${student.email}`}>
-                      <td data-label="STT">{student.studentNumber}</td>
-                      <td data-label="Họ và tên">{student.name}</td>
-                      <td data-label="Email">{student.email}</td>
-                      <td data-label="Kết quả dự kiến"><span className={`import-result-badge import-result-${entry?.kind ?? 'unknown'}`}>{entryLabel(entry)}</span></td>
-                    </tr>
-                  )
-                })}
+                {preview.entries.slice(0, 100).map((entry) => (
+                  <tr key={entry.rowNumber}>
+                    <td data-label="Dòng">{entry.rowNumber}</td>
+                    <td data-label="STT">{entry.studentNumber || '—'}</td>
+                    <td data-label="Họ và tên">{entry.name || '—'}</td>
+                    <td data-label="Email">{entry.email || '—'}</td>
+                    <td data-label="Kết quả dự kiến">
+                      <span className={`import-result-badge import-result-${entry.kind}`}>{entryLabel(entry)}</span>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-          {preview.rows.length > 8 && <small>Đang hiển thị 8/{preview.rows.length} dòng đầu tiên.</small>}
+          {preview.entries.length > 100 && <small>Đang hiển thị 100/{preview.entries.length} dòng đầu tiên.</small>}
         </div>
       )}
 
       <div className="student-import-actions">
         <button
           className="button button-primary"
-          disabled={!['preview','error'].includes(status) || !preview || preview.errors.length > 0}
+          disabled={!['preview','error'].includes(status) || !preview?.canImport}
           type="button"
           onClick={handleImport}
         >

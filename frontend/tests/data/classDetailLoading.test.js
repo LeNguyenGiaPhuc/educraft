@@ -12,3 +12,13 @@ test('direct class switch never renders old header or rows while next effect is 
   assert.equal(classDetailForRoute(old, 'A'), old)
   assert.deepEqual(classDetailForRoute(old, 'B'), { status: 'loading', classId: 'B', classroom: null, assignments: [] })
 })
+
+test('returning from create or delete uses the full refreshed assignment list, not the cached total', async () => {
+  const cached = { id: 'A', assignmentCount: 1 }
+  for (const count of [2, 0, 26]) {
+    const rows = Array.from({ length: count }, (_, id) => ({ id, title: 'Bài ' + id }))
+    const state = await loadClassDetail('A', cached, rows)
+    assert.equal(state.classroom.assignmentCount, count)
+    assert.equal(cached.assignmentCount, 1)
+  }
+})

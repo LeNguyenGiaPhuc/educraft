@@ -12,7 +12,6 @@ export function normalizeTeacherSearch(value) {
     .toLowerCase()
     .trim()
     .replace(/\s+/g, ' ')
-    .replace(/\bly\b/g, 'li')
 }
 
 export function classSearchText(classroom = {}) {
@@ -37,7 +36,9 @@ export function filterTeacherClasses(classes = [], query = '') {
   const matches = []
 
   for (const classroom of classes) {
-    if (classSearchText(classroom).indexOf(normalizedQuery) !== -1) {
+    const subject = normalizeTeacherSearch(classroom.subject)
+    const alternateSubject = subject.replace(/\b(?:li|ly)\b/g, word => word === 'li' ? 'ly' : 'li')
+    if (classSearchText(classroom).includes(normalizedQuery) || alternateSubject.includes(normalizedQuery)) {
       matches.push(classroom)
     }
   }

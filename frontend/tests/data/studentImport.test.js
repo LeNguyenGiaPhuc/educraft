@@ -117,3 +117,56 @@ test('Excel reader reports formulas and warns when other sheets are ignored', as
   assert.match(result.warnings[0].message, /sheet đầu tiên/)
   await assert.rejects(() => readStudentExcel({ name: 'broken.xlsx', arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }), /Không thể đọc file Excel/)
 })
+
+test('mixed preview keeps skipped, invalid, ready and conflicting rows in Excel order', async () => {
+  const { parseStudentRows, buildRosterPreview } = await import('../../src/data/studentImport.js')
+  const parsed = parseStudentRows([
+    ['STT', 'Họ tên', 'Email'],
+    [1, 'An', 'an@example.com'],
+    ['01', 'Bình', 'an@example.com'],
+    [],
+    [3, 'Chi', 'chi@example.com'],
+    [4, 'Duy', 'duy@example.com'],
+  ])
+  const preview = buildRosterPreview(parsed, [
+    { student_number: '1', email: 'an@example.com' },
+    { student_number: '04', email: 'existing@example.com' },
+  ])
+  assert.deepEqual(preview.entries.map(row => [row.rowNumber, row.kind]), [
+    [2, 'skip'], [3, 'invalid'], [5, 'ready'], [6, 'conflict'],
+  ])
+  assert.deepEqual(preview.errors.map(error => error.rowNumber), [3, 3, 6])
+  assert.equal(preview.entries[1].name, 'Bình')
+  assert.match(preview.entries[1].message, /STT 1.*Email/)
+  assert.equal(preview.canImport, false)
+})
+
+test('only clean files enable import, including after errors on later rows', async () => {
+  const { parseStudentRows, buildRosterPreview } = await import('../../src/data/studentImport.js')
+  const header = ['STT', 'Họ tên', 'Email']
+  const rows = Array.from({ length: 10 }, (_, i) => [i + 1, 'An', 'an' + i + '@example.com'])
+  assert.equal(buildRosterPreview(parseStudentRows([header])).canImport, false)
+  assert.equal(buildRosterPreview(parseStudentRows([header, ...rows])).canImport, true)
+  const parsed = parseStudentRows([header, ...rows, [11, '', '']])
+  parsed.errors.push({ rowNumber: 2, message: 'Công thức Excel' })
+  const preview = buildRosterPreview(parsed)
+  assert.equal(preview.entries[0].kind, 'invalid')
+  assert.equal(preview.entries[10].kind, 'invalid')
+  assert.equal(preview.canImport, false)
+})
+
+test('preview keeps worksheet row numbers when the header starts below row one', async () => {
+  const { readStudentExcel, buildRosterPreview } = await import('../../src/data/studentImport.js')
+  for (const start of ['A1', 'A3']) {
+    const workbook = XLSX.utils.book_new()
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [], [], ['STT', 'Họ tên', 'Email'], [1, 'An', 'an@example.com'], [], [1, 'Bình', 'binh@example.com'],
+    ])
+    sheet['!ref'] = start + ':C6'
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Roster')
+    const data = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
+    const preview = buildRosterPreview(await readStudentExcel({ name: 'roster.xlsx', arrayBuffer: async () => data }))
+    assert.deepEqual(preview.entries.map(entry => entry.rowNumber), [4, 6])
+    assert.deepEqual(preview.errors.map(error => error.rowNumber), [6])
+  }
+})

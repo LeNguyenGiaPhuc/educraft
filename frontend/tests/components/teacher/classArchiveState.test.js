@@ -19,7 +19,7 @@ function classes(count) {
 }
 
 test('normalizes Vietnamese accents, case, and đ consistently', () => {
-  assert.equal(normalizeTeacherSearch('  ĐỊA lý — HỌC KỲ  '), 'dia li — hoc ky')
+  assert.equal(normalizeTeacherSearch('  ĐỊA lý — HỌC KỲ  '), 'dia ly — hoc ky')
   assert.equal(normalizeTeacherSearch('Đặng'), 'dang')
 })
 
@@ -72,4 +72,15 @@ test('keeps the selected dossier when search hides it', () => {
   assert.equal(model.selectedClass.id, 'class-1')
   assert.equal(model.selectedOutsideResults, true)
   assert.deepEqual(model.items.map((classroom) => classroom.id), ['class-2'])
+})
+
+test('only subject searches expand Lí/Lý, without changing literal codes, names or titles', async () => {
+  const { buildSubmissionArchive } = await import('../../../src/data/submissionArchive.js')
+  const { buildAssignmentArchive } = await import('../../../src/data/classAssignmentArchive.js')
+  const rows = [{ code: 'LY01', subject: 'Toán' }, { code: 'LI02', subject: 'Lịch sử' }]
+  assert.deepEqual(filterTeacherClasses(rows, 'ly'), [rows[0]])
+  assert.deepEqual(filterTeacherClasses([{ subject: 'Vật Lý' }], 'vat li'), [{ subject: 'Vật Lý' }])
+  const submissions = [{ studentCode: 'LY01' }, { studentCode: 'LI02' }, { studentName: 'Mai Li' }]
+  assert.deepEqual(buildSubmissionArchive({ submissions, query: 'ly' }).items, [submissions[0]])
+  assert.equal(buildAssignmentArchive({ rows: [{ title: 'Li' }], query: 'ly' }).matchCount, 0)
 })
