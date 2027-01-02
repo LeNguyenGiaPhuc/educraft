@@ -73,17 +73,19 @@ export function createApiClient({ baseUrl = DEFAULT_API_BASE_URL, fetchImpl = fe
     }
 
     let response
+    let payload
     try {
       response = await fetchImpl(joinUrl(baseUrl, path), requestOptions)
+      payload = await readResponseBody(response)
     } catch (error) {
       throw new ApiError({
-        code: 'NETWORK_ERROR',
+        status: response?.status ?? 0,
+        code: response && !response.ok ? 'API_ERROR' : 'NETWORK_ERROR',
         message: 'Không thể kết nối đến máy chủ.',
         cause: error,
       })
     }
 
-    const payload = await readResponseBody(response)
     if (!response.ok) {
       const details = payload?.error ?? {}
       throw new ApiError({

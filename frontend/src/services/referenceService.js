@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient.js'
+import { apiClient, ApiError } from './apiClient.js'
 import { uploadImage } from './imageUpload.js'
 import { pathSegment } from './serviceUtils.js'
 
@@ -19,13 +19,22 @@ export function createReferenceService({ api = apiClient } = {}) {
 
     async deleteReference(assignmentId, referenceId) {
       const collection = '/api/assignments/' + pathSegment(assignmentId) + '/references'
+      let networkError
       try {
-        return await api.delete(collection + '/' + pathSegment(referenceId))
+        const receipt = await api.delete(collection + '/' + pathSegment(referenceId))
+        if (receipt?.deleted === true && receipt.referenceId === referenceId) return
       } catch (error) {
-        // A proxy can drop the response after commit. Confirm the deletion without repeating it.
         if (error?.code !== 'NETWORK_ERROR') throw error
-        const remaining = await api.get(collection)
-        if (!Array.isArray(remaining) || remaining.some(item => item.id === referenceId)) throw error
+        networkError = error
+      }
+
+      // A dropped response or a legacy 204 needs confirmation, never another DELETE.
+      const remaining = await api.get(collection)
+      if (!Array.isArray(remaining) || remaining.some(item => !item?.id || item.id === referenceId)) {
+        throw networkError ?? new ApiError({
+          code: 'DELETE_UNCONFIRMED',
+          message: 'Chưa thể xác nhận đã xóa bài mẫu. Vui lòng tải lại danh sách.',
+        })
       }
     },
   }

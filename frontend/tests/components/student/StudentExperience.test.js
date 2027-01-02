@@ -17,7 +17,7 @@ before(async () => {
 })
 after(async () => { await vite?.close() })
 const render = (Component, props) => renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Component, props)))
-const assignment = { id: 'a', title: 'Bài kiểm tra', dueAt: '2027-01-01T10:00:00Z', status: 'OPEN', classroom: { name: 'Lịch sử 11A' } }
+const assignment = { id: 'a', title: 'Bài kiểm tra', dueAt: new Date(Date.now() + 86_400_000).toISOString(), status: 'OPEN', classroom: { name: 'Lịch sử 11A' } }
 
 test('mobile upload and receipt paper edges stay inset without clipping focus or changing desktop geometry', async () => {
   const css = await readFile(new URL('../../../src/styles/student-folio.css', import.meta.url), 'utf8')

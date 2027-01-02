@@ -90,7 +90,8 @@ test('teacher reference endpoints list, append, replace, and delete', async () =
   assert.equal(createResponse.body.data.id, referenceId)
   assert.equal(replaceResponse.status, 200)
   assert.equal(replaceResponse.body.data.id, referenceId)
-  assert.equal(deleteResponse.status, 204)
+  assert.equal(deleteResponse.status, 200)
+  assert.deepEqual(deleteResponse.body, { data: { deleted: true, referenceId } })
 })
 
 test('reference routes reject unauthenticated and STUDENT requests', async () => {

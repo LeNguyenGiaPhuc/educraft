@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { createApiClient } from '../../src/services/apiClient.js'
 import { createReferenceService } from '../../src/services/referenceService.js'
 
 function fakeApi() {
@@ -10,6 +11,7 @@ function fakeApi() {
   for (const method of ['get', 'upload', 'delete']) {
     api[method] = async (path, body, options) => {
       calls.push({ method, path, body, options })
+      if (method === 'delete') return { deleted: true, referenceId: path.split('/').at(-1) }
       return { method, path, body, options }
     }
   }
@@ -143,4 +145,44 @@ test('interrupted deletion only reports success when a fresh list confirms remov
   rows = []
   await service.deleteReference('a', 'r')
   assert.equal(calls, 2)
+})
+
+test('a matching deletion receipt needs just one DELETE', async () => {
+  const { api, calls } = fakeApi()
+  await createReferenceService({ api }).deleteReference('a', 'r')
+  assert.deepEqual(calls.map(call => call.method), ['delete'])
+})
+
+test('an empty or mismatched receipt cannot confirm deletion of an existing image', async () => {
+  for (const receipt of [undefined, { deleted: true, referenceId: 'other' }, { deleted: false, referenceId: 'r' }]) {
+    const service = createReferenceService({ api: {
+      async delete() { return receipt },
+      async get() { return [{ id: 'r' }] },
+    } })
+    await assert.rejects(service.deleteReference('a', 'r'), { code: 'DELETE_UNCONFIRMED' })
+  }
+})
+
+test('a dropped response body is verified with a fresh list without repeating DELETE', async () => {
+  const methods = []
+  const api = createApiClient({ fetchImpl: async (_url, { method }) => {
+    methods.push(method)
+    if (method === 'GET') return Response.json({ data: [{ id: 'other' }] })
+    return new Response(new ReadableStream({
+      start(controller) { controller.error(new TypeError('connection closed')) },
+    }))
+  } })
+  await createReferenceService({ api }).deleteReference('a', 'r')
+  assert.deepEqual(methods, ['DELETE', 'GET'])
+})
+
+test('a rejected deletion preserves the server error without retrying', async () => {
+  const methods = []
+  const api = createApiClient({ fetchImpl: async (_url, { method }) => {
+    methods.push(method)
+    return Response.json({ error: { code: 'LAST_REFERENCE_REQUIRED' } }, { status: 409 })
+  } })
+  await assert.rejects(createReferenceService({ api }).deleteReference('a', 'r'),
+    { status: 409, code: 'LAST_REFERENCE_REQUIRED' })
+  assert.deepEqual(methods, ['DELETE'])
 })

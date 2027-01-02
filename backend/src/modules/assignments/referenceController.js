@@ -30,12 +30,12 @@ export function createReferenceController({ referenceService }) {
     },
 
     async remove(request, response) {
-      await referenceService.deleteReference(
+      const deleted = await referenceService.deleteReference(
         request.auth,
         request.validated.params.assignmentId,
         request.validated.params.referenceId,
       )
-      return response.status(204).end()
+      return sendData(response, { deleted: true, referenceId: deleted.id })
     },
   }
 }
